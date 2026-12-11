@@ -108,9 +108,7 @@ NASPkg is meant for a home network you trust. Keep these in mind:
 
 - [ps5upload](https://github.com/phantomptr/ps5upload) and web-file-mgr:
   ideas and references for the home-screen icon and for installing packages
-  over HTTP (including the cause of install error 0x80B2116F).
-- [PS5 Payload Manager](https://github.com/itsPLK/ps5-payload-manager): the
-  home-screen tile method.
+  over HTTP.
 - [LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG): reference for
   the PS5 package format.
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and
