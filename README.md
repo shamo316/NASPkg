@@ -1,0 +1,111 @@
+# NASPkg
+
+NASPkg is a PS5 payload (`naspkg.elf`) that turns a jailbroken PS5 into a
+file manager with one main job: **add your NAS over SMB, see your games with
+their real titles and icons, and install `.pkg` files straight from the NAS**.
+
+It runs a small web app on the console at `http://<PS5-IP>:3333`, which you
+open in the PS5 browser or from your phone or PC.
+
+**Version 0.7.** Installing from a NAS works on a PS5 on firmware 13.60.
+See [Status](#status-of-v07), and read [Security](#security) before using it
+on a shared network.
+
+## Features
+
+- **NAS over SMB**: add one or more NAS boxes (IP, optional username/password,
+  optional share). Guest shares work. Settings are saved on the console.
+- **Game titles and icons**: `.pkg` files show the game name, title ID,
+  version, type (Game / Update / Add-on), required firmware and icon, read
+  from the package itself. **Games view** searches a NAS folder (and up to 4
+  levels of subfolders) and shows every package as a cover grid with search.
+- **Install from the NAS**: press Install and the PS5 installer downloads the
+  package from the NAS through NASPkg. No need to copy it to the console first.
+- **Copy to PS5**: copy a file or a whole folder from the NAS to the console
+  (for example `/data/pkg` or a USB drive), with progress and cancel.
+- **Console file manager**: browse `/data`, USB and extended storage; install
+  local `.pkg` files; copy, rename, delete, make folders, upload from your
+  phone/PC and download to it.
+- **Activity**: install progress as the PS5 reports it, the PS5's error if an
+  install fails, an installer log, copy progress, and a Quit button.
+- Shows as **naspkg.elf** in Payload Manager's Active Processes.
+- **Home screen icon**: a NASPkg tile on the PS5 home screen opens the app
+  in the browser.
+- **Remembers your games folder**: the Games tab reopens the last folder you
+  picked with "Show games in this folder".
+
+## Quick start
+
+1. Download `naspkg-v0.7.elf` from the
+   [Releases](../../releases) page, and load it with **PS5 Payload Manager**
+   (upload it as a local payload and launch it) or any ELF loader on port 9021:
+   `nc -q0 <PS5-IP> 9021 < naspkg-v0.7.elf`
+2. A notification shows `NASPkg v0.7 - Open http://<PS5-IP>:3333`.
+3. Open that address in the PS5 browser, or on your phone/PC.
+4. **Add NAS** → enter the NAS IP → **Save** → pick a share → browse → **Install**.
+5. Next time, just open the **NASPkg** icon on the home screen (NASPkg must be
+   running; load it first, or add it to Payload Manager's Autoload).
+
+Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
+[docs/BUILD.md](docs/BUILD.md).
+
+## How it works
+
+- Built with the open-source [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk)
+  (the same SDK PS5 Payload Manager, websrv and ftpsrv use).
+- SMB is handled by [libsmb2](https://github.com/sahlberg/libsmb2) 6.2
+  (SMB2/SMB3, no kernel driver needed), cross-compiled with the SDK.
+- Installs call `sceAppInstUtilInstallByPackage`, like the PKG installer
+  sample in [ps5-payload-dev/websrv](https://github.com/ps5-payload-dev/websrv).
+  The PS5 installer only reads local paths or HTTP URLs, so for NAS installs
+  NASPkg serves the file at `http://127.0.0.1:3333/smb/<nas>/<share>/<path>`
+  (with HTTP Range support) and reads it from the NAS on the fly.
+- Titles and icons come from `param.sfo` and `icon0.png` inside PS4 (CUSA)
+  packages, and from `param.json` and `icon0.png` in the embedded content
+  header of PS5 (PPSA) packages. If they can't be read, a clean name is made
+  from the file name.
+
+## Status of v0.7
+
+| Part | Status |
+| --- | --- |
+| Builds with ps5-payload-sdk + libsmb2 | Done, reproducible |
+| SMB browsing, share list, guest + password login | Tested against Samba 4.19 |
+| Titles, icons, Games view | Works on a PS5 with PS4 (CUSA) and PS5 (PPSA) packages |
+| HTTP bridge (Range, keep-alive) | Tested; byte-exact vs. the source file |
+| Copy, rename, delete, upload, download | Tested on Linux |
+| Install on a real PS5 (13.60) | Works since v0.6 (confirmed by installing a PS5 game from the NAS) |
+| Install queue, installed/update badges | Tested on a PC with test packages; reading installed games from `/user/appmeta` **not yet checked on a PS5** |
+| Home screen icon on a real PS5 | **Not tested yet**; same method as PS5 Payload Manager |
+| Remembered Games folder | Tested (page reload and server restart) |
+
+## Security
+
+NASPkg is meant for a home network you trust. Keep these in mind:
+
+- **The web app has no login.** While NASPkg is running, anyone on the same
+  network who opens `http://<PS5-IP>:3333` can browse your NAS through it,
+  start installs, and browse, upload, rename and delete files on the PS5.
+  Quit NASPkg (Activity > Quit, or Payload Manager) when you're not using it,
+  and don't run it on a network shared with people you don't trust.
+- **NAS passwords are saved in plain text** in `/data/naspkg/nas.cfg` on the
+  PS5. The app never shows them, but anyone who can reach NASPkg can download
+  that file. Use a **guest share or a separate read-only NAS account** for
+  NASPkg, not your main NAS login.
+- Web pages can send requests to NASPkg too, so avoid browsing untrusted
+  sites on the PS5 or on your network while it's running.
+
+These are known limits of v0.7; an optional PIN and blocking requests from
+other websites are planned.
+
+## Ports used
+
+| Port | Used by |
+| --- | --- |
+| 3333 | NASPkg web app and install bridge |
+| 8084 | PS5 Payload Manager (not touched) |
+| 9021 | ELF loader (not touched) |
+
+## License
+
+GPL-3.0-or-later, the same as the ps5-payload-sdk samples it builds on.

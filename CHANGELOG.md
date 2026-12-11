@@ -1,0 +1,105 @@
+# Changelog
+
+## v0.7 - 2026-12-04
+
+- **Install queue.** Every Install now goes into a queue, and games install
+  one at a time: the next one starts when the PS5 has downloaded the current
+  one from the NAS. On the Games tab, **Select games** lets you tick several
+  (or **Select all newer versions**) and **Install selected**. Activity shows
+  the queue with **Remove**, **Start next now** and **Clear finished**.
+- **Already installed / update badges.** NASPkg reads which games are on the
+  PS5 (`/user/appmeta`, plus installed patches) and marks packages
+  **Installed vX**, **Update available**, **Newer version** or **Game not
+  installed**. An installed game's card notes when a newer update for it is
+  in the same folder, and installing something already installed asks first.
+- PS5 update packages are now recognised as updates (patch flags in the
+  package header).
+- Install progress in Activity now counts the bytes the PS5 actually
+  downloaded. Before, a PS5 package jumped to about 100% at once, because the
+  PS5 reads the end of the package first.
+
+## v0.6 - 2026-12-04
+
+- **Fixed NAS installs refused with 0x80B2116F.** The install request
+  (MetaInfo) NASPkg handed to `sceAppInstUtilInstallByPackage` used the
+  commonly published six-field layout, but the PS5 reads 8 more bytes after
+  the icon URL. Those bytes were leftover stack memory, which the PS5 can take
+  as "install this as a patch" and refuse with 0x80B2116F. NASPkg now passes
+  a 0x70-byte request with everything after the icon URL set to zero, like
+  web-file-mgr (a zeroed 7th field) and ps5upload 6.3.1+ (which tracked down
+  the same error on FW 13.60).
+
+## v0.5 - 2026-12-04
+
+- **PS5 (PPSA) packages show their real title and icon.** NASPkg now reads
+  PS5-format packages (`7F FIH` header): it finds the embedded content
+  header and reads `param.json` (title in the package's default language,
+  title ID, content version, required firmware) and `icon0.png`. Before,
+  only PS4 (CUSA) packages were read and PS5 ones showed the file name.
+  The icon is also passed to the PS5 installer for PS5 packages.
+- **Clean names when a title can't be read** (for example if the package's
+  header is encrypted): the file name is shown without `.pkg`, brackets,
+  title IDs and version tags, so `[Watch Dogs Legion]-[PPSA01488].pkg`
+  shows as "Watch Dogs Legion", and the title ID found in the file name is
+  shown under it.
+- **Tabs reordered**: Games, Console files, Activity, NAS. NASPkg now opens
+  on the **Games** tab.
+
+## v0.4 - 2026-12-04
+
+Install fixes, after error 0x80b21167 on a 13.60 console:
+
+- **Installer buffer size fixed.** The PlayGo info buffer passed to
+  `sceAppInstUtilInstallByPackage` was about 3 KB smaller than the 0x2700
+  bytes the installer clears. Now uses the layout from the etaHEN write-up.
+- **Package ID, title and icon are passed to the installer** (read from the
+  package), like web-file-mgr does, instead of empty strings.
+- **Short install URLs**: the PS5 now downloads from
+  `http://127.0.0.1:3333/pkg/<token>.pkg` (icon at `.png`) instead of a long
+  URL with spaces and brackets from the NAS file name.
+- **Local installs**: `/data/...` is passed to the installer as
+  `/user/data/...` (the path the installer sees).
+- **Privileges**: NASPkg sets the same process authid that websrv/ftpsrv
+  use before calling the installer.
+- **Activity shows the PS5's own install status and error** (via
+  `sceAppInstUtilGetInstallStatus` when available) and an **installer log** of
+  every request the PS5 makes to NASPkg.
+
+Other changes:
+
+- **Install dialog** explains that the PS5 chooses the drive (Settings >
+  Storage > Installation location) and shows free space on console storage
+  and M.2/extended/USB drives. A per-install drive choice isn't possible:
+  the PS5 installer has no such option (ps5upload confirms the same).
+- **Shows as `naspkg.elf` in process lists**, including Payload Manager's
+  Active Processes, so it can be closed there.
+- **Quit NASPkg** button in Activity. Loading a new copy of NASPkg now stops
+  the old one automatically instead of failing with "port busy".
+
+## v0.3 - 2026-12-04
+
+- **Home screen icon**: on start, NASPkg adds a "NASPkg" tile (title ID
+  `NASP00001`) to the PS5 home screen. Opening it starts the browser at
+  `http://127.0.0.1:3333/`. Plain placeholder icon for now
+  (`assets/icon0.png`). Same method PS5 Payload Manager uses.
+- **Games folder is remembered**: "Show games in this folder" saves that NAS
+  folder, and the Games tab opens it every time (also after a restart and from
+  other devices). New Refresh and Forget folder buttons.
+
+## v0.2 - 2026-12-04
+
+- The web app and install bridge now use port **3333** (was 8095).
+  Open `http://<PS5-IP>:3333`.
+
+## v0.1 - 2026-12-04
+
+First version.
+
+- Web app on port 8095: NAS, Games, Console files, Activity.
+- Add/edit/remove NAS servers (SMB2/3 via libsmb2 6.2, guest or user login).
+- Show game title, title ID, version, type, required firmware and icon for
+  PS4-format `.pkg` files; Games view with search.
+- Install `.pkg` from the NAS through a local HTTP bridge, or from console storage.
+- Copy files/folders from the NAS to the console; local copy, rename,
+  delete, new folder, upload, download.
+- Not yet tested on PS5 hardware.

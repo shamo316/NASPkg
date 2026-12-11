@@ -1,0 +1,14 @@
+/gen/
+/naspkg.elf
+/naspkg-host
+/naspkg-data/
+*.o
+.DS_Store
+
+# release builds go on GitHub Releases, not in the repo
+/release/
+*.elf
+
+# NASPkg settings: never commit (nas.cfg holds NAS passwords)
+nas.cfg
+settings.cfg

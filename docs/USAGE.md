@@ -1,0 +1,212 @@
+# Using NASPkg v0.7
+
+## Before you start
+
+- A jailbroken PS5 with a payload loader. NASPkg is built for the same setup
+  as **PS5 Payload Manager** (itsPLK/ps5-payload-manager).
+- A NAS (Synology, QNAP, TrueNAS, Unraid, a Windows shared folder, a Mac with
+  file sharing, Samba on Linux...) with SMB turned on, on the same network.
+- Your PKGs on a share, for example `\\192.168.1.50\games\PS4`.
+
+### NAS settings that matter
+
+- **SMB2 or SMB3 must be enabled.** NASPkg does not speak SMB1.
+- **Give the NAS a fixed IP** (DHCP reservation on your router). NASPkg saves
+  the IP, and some PS5 setups can't resolve NAS hostnames.
+- **Guest access**: leave the username blank in NASPkg. On Windows 10/11 and
+  recent Synology/QNAP, guest access is often disabled; then make a normal
+  user with read access to the games share and use that.
+- Read-only access is enough. NASPkg never writes to or deletes from the NAS.
+
+## Loading NASPkg
+
+**With PS5 Payload Manager**: open Payload Manager (`http://<PS5-IP>:8084`),
+upload `naspkg-v0.7.elf` as a local payload, then launch it. You can add it to
+Autoload so it starts with the jailbreak.
+
+**With an ELF loader on port 9021**: from a PC on the same network,
+`nc -q0 <PS5-IP> 9021 < naspkg-v0.7.elf`.
+
+You should see a notification: **NASPkg v0.7 - Open http://<PS5-IP>:3333**.
+If it says the port is busy, NASPkg is already running.
+
+## Opening the app
+
+The first time NASPkg starts, it adds a **NASPkg** icon to your home screen
+(you'll see "added the NASPkg icon to your home screen"). Opening that icon
+starts the PS5 browser on NASPkg. The icon only works while NASPkg is running,
+so load the payload first after each jailbreak, or put it in Payload Manager's
+**Autoload** list.
+
+To remove the icon, delete the NASPkg app from the home screen like any other
+app. It comes back the next time NASPkg starts.
+
+NASPkg opens on the **Games** tab. The tabs are Games, Console files,
+Activity and NAS.
+
+You can also open `http://<PS5-IP>:3333` in:
+
+- the PS5 web browser, or
+- a phone, tablet or PC on the same network (easiest for typing).
+
+## Adding your NAS
+
+1. **NAS** tab → **+ Add NAS**.
+2. **IP address**: e.g. `192.168.1.50`. You can also paste `\\192.168.1.50\games`
+   or `smb://192.168.1.50/games`; the share part is filled in for you.
+3. **Username / Password**: leave blank for guest shares.
+4. **Share** (optional): if set, NASPkg opens straight into it.
+5. **Save**. NASPkg opens the NAS and lists its shares.
+
+Edit or remove a NAS from the NAS list. When editing, leave the password box
+empty to keep the saved password.
+
+If the share list shows an error (some NASes block listing shares), edit the
+NAS and type the share name in **Share**.
+
+## Browsing and seeing game titles
+
+Open a share and go into folders. Every `.pkg` shows:
+
+- the game's **icon and title** (instead of the file name),
+- a badge: **Game**, **Update** or **Add-on**,
+- **title ID**, **version**, and **"needs FW x.xx"** (the firmware the package asks for).
+
+This works for PS4 (CUSA) and PS5 (PPSA) packages. If a package's title
+can't be read, NASPkg shows a clean name made from the file name (without
+`.pkg`, brackets, title IDs and version tags) and the title ID from the
+file name.
+
+Press **Show games in this folder** to open the **Games** tab: a cover grid of
+every package in that folder and its subfolders (4 levels deep), with a search
+box that matches titles, file names and title IDs.
+
+NASPkg **remembers that folder**. From then on, the Games tab opens it straight
+away, also after restarting NASPkg or from another device. **Refresh**
+searches it again (after you add games to the NAS); **Forget folder** clears
+it. Pressing "Show games in this folder" somewhere else replaces it.
+
+## Installing a game from the NAS
+
+Press **Install** on a package (in the folder list or the Games grid). A
+dialog shows the game, its size and the free space on your drives; press
+**Install** again to start.
+
+### Choosing internal storage or the M.2 SSD
+
+The PS5 decides where a game goes, not NASPkg: the PS5's installer has no
+per-install drive option (other installers such as ps5upload work the same
+way). Set it on the PS5 before installing:
+
+**Settings > Storage > Installation location**
+
+- **PS4 games and apps**: Console storage, M.2 SSD storage, or USB extended
+  storage. Fake/homebrew PKGs are PS4 packages, so this is usually the one.
+- **PS5 games and apps**: Console storage or M.2 SSD storage.
+
+The install dialog lists the free space on console storage and on the M.2 /
+extended drives so you can check there is room first.
+
+- NASPkg asks the PS5 to install it, and you get a notification.
+- The PS5 downloads the package from NASPkg, which reads it from the NAS. You
+  can watch it under the PS5's **Downloads** and in NASPkg's **Activity** tab.
+- **Keep NASPkg running until the install finishes.** Don't send another
+  payload that restarts the loader, and don't put the PS5 in rest mode.
+- Install the base game first, then its update, then add-ons.
+
+Speed depends on your network. Wired Ethernet on both the PS5 and the NAS is
+strongly recommended for large games.
+
+### Install queue: installing several games
+
+Every Install goes into the **install queue** (shown at the top of
+**Activity**). Games install one at a time: the next one starts when the PS5
+has finished downloading the current one from the NAS (the PS5 then finishes
+installing it on its own). If nothing else is installing, it starts straight
+away.
+
+To queue several at once, open **Games**, press **Select games**, tick the
+games (or press **Select all newer versions**), then **Install selected**.
+
+In **Activity** you can **Remove** a game that's still waiting, press
+**Start next now** to stop waiting for the current download, and **Clear
+finished** to tidy the list. If the PS5 stops downloading for 20 minutes,
+NASPkg marks that game failed and moves on. Packages already on the console
+(Console files) start right away, because the PS5 reads those from its own
+drive. The queue is kept while NASPkg runs; quitting NASPkg empties it.
+
+### Already installed and updates
+
+NASPkg checks which games are on the PS5 and their version (from
+`/user/appmeta` and installed patches), and marks each package:
+
+- **Installed vX**: this game is on the PS5 with the same or a newer
+  version. The button says **Reinstall**, and the dialog warns that
+  installing replaces it.
+- **Update available**: an update package newer than what's installed.
+  The button says **Install update**.
+- **Newer version**: a full game package newer than the installed one.
+- **Game not installed**: an update whose game isn't on the PS5 yet.
+- An installed game's card also says when a newer update for it is in the
+  same folder.
+
+The summary next to **Select games** counts how many are installed and how
+many are newer. Press **Refresh** after installs to update the badges.
+
+## Copying from the NAS to the console
+
+**Copy to PS5** on a file or folder asks for a destination folder (default
+`/data/pkg`, created if needed). Progress is in **Activity**, where you can
+cancel. Copied `.pkg` files can then be installed from **Console files**.
+
+Use this if installing straight from the NAS is slow or unreliable on your
+network.
+
+## Console files
+
+Browse `/data`, `/mnt/usb0`, `/mnt/usb1`, `/mnt/ext0`, `/mnt/ext1`, `/user`
+or `/`. You can:
+
+- **Install** a local `.pkg` (titles and icons shown here too),
+- **Copy** → open the destination folder → **Paste here**,
+- **Rename**, **Delete** (top-level folders such as `/data` itself are protected),
+- **New folder**, **Upload** files from your phone/PC, **Download** files to it.
+
+Be careful deleting outside `/data` and USB drives.
+
+## Closing NASPkg
+
+- **Payload Manager > Active Processes**: NASPkg is listed as **naspkg.elf**;
+  close it there.
+- Or **Activity > Quit NASPkg** in NASPkg itself.
+- Loading NASPkg again replaces the running copy automatically.
+
+## Where things are stored
+
+- Remembered Games folder: `/data/naspkg/settings.cfg`.
+- Home screen tile: `/user/app/NASP00001`.
+- NASPkg's console log is printed to the payload loader's output (klog).
+- Saved NAS list: `/data/naspkg/nas.cfg`. **Passwords are stored in plain
+  text** in this file, like most PS5 homebrew. Use a NAS account that can only
+  read the games share.
+- Anyone on your home network can open NASPkg while it runs. Don't run it on
+  networks you don't trust.
+
+## Troubleshooting
+
+| Problem | Try |
+| --- | --- |
+| Page doesn't open | Check the IP in the notification; make sure NASPkg is still running (load it again). |
+| "Logon failure" | Wrong username/password, or guest is disabled on the NAS. |
+| "Access denied" | The NAS user can't read that share/folder. |
+| Can't connect at all | NAS IP, SMB2/3 enabled, NAS firewall, PS5 and NAS on the same network. |
+| Share list error | Type the share name in the NAS's **Share** field. |
+| No title/icon for a package | The file isn't a PS4-format package (PS5-format packages show as "PS5" without a title), or it's damaged. |
+| Install fails | Open **Activity**: it shows the PS5's own status/error for the install, and **Installer log** lists every request the PS5 made. Send both with the error code. |
+| Install error 0x... | Package not a valid fake/homebrew PKG for your setup, not enough space, or the installer service isn't available from the loader. Copy it to the console and try **Console files → Install** to tell NAS problems from package problems. |
+| No home screen icon | Check for the notification when NASPkg starts. If it says it couldn't add the icon, note the number and tell us. |
+| Icon opens a page that won't load | NASPkg isn't running. Load the payload, then open the icon again. |
+| Install stalls | Check **Activity**; if the served amount stops, check the network or the NAS. Keep NASPkg running. |
+
+Please report what happens on your console (firmware, loader, error code) so
+the next version can fix it.

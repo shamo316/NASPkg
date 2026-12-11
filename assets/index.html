@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASPkg</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1f232c;--line:#2a2f3a;--text:#e8eaf0;--muted:#9aa1b2;--accent:#3d7cff;--accent2:#2a5fd6;--ok:#2fb36d;--warn:#e0a630;--bad:#e05252}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;font-weight:650}
+header .ver{color:var(--muted);font-size:13px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+nav button{background:transparent;border:1px solid transparent;color:var(--muted);padding:9px 16px;border-radius:8px;font-size:15px;cursor:pointer}
+nav button.on{background:var(--panel2);color:var(--text);border-color:var(--line)}
+main{max-width:1200px;margin:0 auto;padding:18px 16px 60px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:9px 14px;border-radius:8px;font-size:15px;cursor:pointer}
+.btn:hover,.btn:focus{border-color:var(--accent);outline:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover,.btn.primary:focus{background:var(--accent2)}
+.btn.danger{color:var(--bad)}
+.btn.small{padding:6px 10px;font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.muted{color:var(--muted)}
+.crumbs{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:4px 0 12px}
+.crumbs a{color:var(--accent);cursor:pointer;text-decoration:none;padding:2px 4px;border-radius:4px}
+.crumbs a:focus{outline:2px solid var(--accent)}
+table{width:100%;border-collapse:collapse}
+td{padding:8px 6px;border-top:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#1a1e26}
+td.name{cursor:pointer;word-break:break-all}
+td.size,td.date{color:var(--muted);white-space:nowrap;font-size:14px}
+td.act{text-align:right;white-space:nowrap}
+.ico{width:44px;height:44px;border-radius:6px;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;font-size:20px;vertical-align:middle;overflow:hidden;flex:none}
+.ico img{width:100%;height:100%;object-fit:cover}
+.namecell{display:flex;gap:12px;align-items:center}
+.sub{font-size:13px;color:var(--muted)}
+.badge{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);margin-left:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.game{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.game .art{aspect-ratio:1/1;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:42px;color:var(--muted)}
+.game .art img{width:100%;height:100%;object-fit:cover}
+.game .info{padding:10px 12px;display:flex;flex-direction:column;gap:3px;flex:1}
+.game .t{font-weight:600;line-height:1.25}
+.game .btn{margin:0 12px 12px}
+.badge.ok{color:var(--ok);border-color:var(--ok)}
+.badge.new{color:#fff;background:var(--accent);border-color:var(--accent)}
+.badge.warn{color:var(--warn);border-color:var(--warn)}
+.game{position:relative}
+.game .pick{position:absolute;top:8px;left:8px;width:26px;height:26px;margin:0;accent-color:var(--accent);z-index:2}
+.game.picked{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#games-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:15px;width:100%}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.nascard{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:6px}
+.bar>div{height:100%;background:var(--accent)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:10px;display:none;max-width:90vw;z-index:20}
+#toast.bad{border-color:var(--bad)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:30;padding:16px}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;width:min(520px,100%)}
+#modal h3{margin:0 0 8px}
+.hidden{display:none!important}
+@media (max-width:640px){.form{grid-template-columns:1fr}td.date{display:none}nav{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>NASPkg</h1><span class="ver" id="ver"></span>
+  <nav>
+    <button data-tab="games" class="on">Games</button>
+    <button data-tab="local">Console files</button>
+    <button data-tab="activity">Activity</button>
+    <button data-tab="nas">NAS</button>
+  </nav>
+</header>
+<main>
+  <!-- NAS -->
+  <section id="tab-nas" class="hidden">
+    <div id="nas-home">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0">Your NAS servers</h2>
+        <button class="btn primary" id="add-nas">+ Add NAS</button>
+      </div>
+      <div id="nas-list"></div>
+      <div class="card hidden" id="nas-form">
+        <h3 id="nas-form-title" style="margin-top:0">Add NAS</h3>
+        <div class="form">
+          <div><label>Name</label><input id="f-name" placeholder="Living room NAS"></div>
+          <div><label>IP address or hostname</label><input id="f-host" placeholder="192.168.1.50"></div>
+          <div><label>Username (blank for guest)</label><input id="f-user" autocomplete="off"></div>
+          <div><label>Password</label><input id="f-pass" type="password" autocomplete="off"></div>
+          <div><label>Share (optional)</label><input id="f-share" placeholder="games"></div>
+          <div><label>Domain / workgroup (optional)</label><input id="f-domain"></div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button class="btn primary" id="f-save">Save</button>
+          <button class="btn" id="f-cancel">Cancel</button>
+          <span class="muted" id="f-hint"></span>
+        </div>
+      </div>
+    </div>
+    <div id="nas-browse" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <div class="crumbs" id="smb-crumbs"></div>
+        <div class="row">
+          <button class="btn small" id="smb-games">Show games in this folder</button>
+          <button class="btn small" id="smb-back">All NAS</button>
+        </div>
+      </div>
+      <div class="card" style="padding:6px 10px"><table id="smb-table"></table></div>
+    </div>
+  </section>
+
+  <!-- Games -->
+  <section id="tab-games">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div>
+        <h2 style="margin:0">Games</h2>
+        <div class="muted" id="games-src"></div>
+      </div>
+      <div class="row" style="min-width:260px">
+        <input id="games-filter" placeholder="Search titles" style="flex:1;width:auto">
+        <button class="btn small" id="games-refresh" title="Search the folder again">Refresh</button>
+        <button class="btn small" id="games-forget" title="Stop opening this folder automatically">Forget folder</button>
+      </div>
+    </div>
+    <div id="games-bar">
+      <button class="btn small" id="games-select">Select games</button>
+      <button class="btn small hidden" id="games-pick-updates">Select all newer versions</button>
+      <button class="btn small hidden" id="games-pick-none">Clear</button>
+      <button class="btn small primary hidden" id="games-install-picked">Install selected</button>
+      <span class="muted" id="games-summary"></span>
+    </div>
+    <div class="grid" id="games-grid"></div>
+  </section>
+
+  <!-- Local -->
+  <section id="tab-local" class="hidden">
+    <div class="row" style="justify-content:space-between">
+      <div class="crumbs" id="loc-crumbs"></div>
+      <div class="row">
+        <select id="loc-roots" style="width:auto">
+          <option>/data</option><option>/mnt/usb0</option><option>/mnt/usb1</option>
+          <option>/mnt/ext0</option><option>/mnt/ext1</option><option>/user</option><option>/</option>
+        </select>
+        <button class="btn small" id="loc-mkdir">New folder</button>
+        <button class="btn small" id="loc-upload">Upload</button>
+        <input type="file" id="loc-file" class="hidden" multiple>
+      </div>
+    </div>
+    <div class="card hidden" id="clip"><span id="clip-text"></span>
+      <button class="btn small primary" id="clip-paste">Paste here</button>
+      <button class="btn small" id="clip-clear">Cancel</button></div>
+    <div class="card" style="padding:6px 10px"><table id="loc-table"></table></div>
+  </section>
+
+  <!-- Activity -->
+  <section id="tab-activity" class="hidden">
+    <div class="row" style="justify-content:space-between">
+      <h2 style="margin:0">Install queue</h2>
+      <button class="btn small" id="queue-clear">Clear finished</button>
+    </div>
+    <p class="muted">Games install one at a time. The next one starts when the PS5 has finished downloading the current one from the NAS.</p>
+    <div id="act-queue"></div>
+    <h2>Installs</h2>
+    <p class="muted">Install progress here is how much of the package the PS5 has downloaded from the NAS. The PS5 also shows the install under Downloads. Keep NASPkg running until it finishes.</p>
+    <div id="act-installs"></div>
+    <details class="card" style="margin-top:4px"><summary style="cursor:pointer">Installer log (for troubleshooting)</summary>
+      <p class="muted">Every request the PS5 installer sent to NASPkg. If an install fails, send this with the error code.</p>
+      <pre id="act-log" style="white-space:pre-wrap;font-size:13px;margin:0"></pre></details>
+    <h2>Copies</h2>
+    <div id="act-jobs"></div>
+    <h2>NASPkg</h2>
+    <div class="card row" style="justify-content:space-between">
+      <span class="muted">NASPkg runs as <b>naspkg.elf</b> (also listed in Payload Manager's Active Processes).</span>
+      <button class="btn danger" id="quit">Quit NASPkg</button></div>
+  </section>
+</main>
+<div id="toast"></div>
+<div id="modal"><div class="box"><h3 id="m-title"></h3><div id="m-body"></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end">
+    <button class="btn" id="m-cancel">Cancel</button><button class="btn primary" id="m-ok">OK</button></div></div></div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+const fmtSize = n => { if (n == null) return ""; const u = ["B","KB","MB","GB","TB"]; let i = 0; n = Number(n); while (n >= 1024 && i < 4) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
+const fmtDate = t => t ? new Date(t * 1000).toLocaleString() : "";
+const isPkg = n => /\.pkg$/i.test(n);
+const joinP = (a, b) => a.replace(/\/+$/, "") + "/" + b;
+
+async function api(path, params, method) {
+  const qs = new URLSearchParams(params || {}).toString();
+  const opt = { method: method || "GET" };
+  let url = path;
+  if (opt.method === "POST") { opt.body = qs; opt.headers = { "Content-Type": "application/x-www-form-urlencoded" }; }
+  else if (qs) url += "?" + qs;
+  let r, j;
+  try { r = await fetch(url, opt); j = await r.json(); }
+  catch (e) { throw new Error("NASPkg is not responding. Is the payload still running?"); }
+  if (!j.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+let toastTimer;
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = "none", bad ? 7000 : 3500);
+}
+function modal(title, html, okText) {
+  return new Promise(res => {
+    $("#m-title").textContent = title; $("#m-body").innerHTML = html || "";
+    $("#m-ok").textContent = okText || "OK"; $("#modal").style.display = "flex";
+    const inp = $("#m-body input"); (inp || $("#m-ok")).focus();
+    const done = v => { $("#modal").style.display = "none"; $("#m-ok").onclick = $("#m-cancel").onclick = null; res(v); };
+    $("#m-ok").onclick = () => done(inp ? inp.value : true);
+    $("#m-cancel").onclick = () => done(null);
+    if (inp) inp.onkeydown = e => { if (e.key === "Enter") done(inp.value); };
+  });
+}
+const ask = (title, label, value) => modal(title, `<label>${esc(label)}</label><input value="${esc(value || "")}">`);
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
+  if (name === "local" && !loc.loaded) loadLocal(loc.path);
+  if (name === "activity") refreshActivity();
+  if (name === "games" && !gamesSrc && !gamesLoading) openSavedGames();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- pkg info (lazy, 2 at a time) ---------- */
+const infoQueue = []; let infoBusy = 0;
+function queueInfo(job) { infoQueue.push(job); pumpInfo(); }
+function pumpInfo() {
+  while (infoBusy < 2 && infoQueue.length) {
+    const job = infoQueue.shift(); infoBusy++;
+    job().catch(() => {}).finally(() => { infoBusy--; pumpInfo(); });
+  }
+}
+/* A readable name from a file name, for packages whose title can't be read:
+   "[Watch Dogs Legion]-[PPSA01488].pkg" -> "Watch Dogs Legion",
+   "Grand Theft Auto VI [PPSA38500] [v01.002].pkg" -> "Grand Theft Auto VI",
+   "EP3969-PPSA11386_00-007FIRSTLIGHT000.pkg" -> "007FIRSTLIGHT000". */
+/* no lookbehind: older PS5 browsers don't support it */
+const ID_RE = /(?:^|[^A-Za-z0-9])((?:CUSA|PPSA|PCJS|PLJS|PCAS|PLAS|ECAS|ELAS)\d{5})(?![0-9])/i;
+function nameTitleId(name) { const m = name.match(ID_RE); return m ? m[1].toUpperCase() : ""; }
+function cleanName(name) {
+  let n = name.replace(/\.pkg$/i, "").trim();
+  const cid = n.match(/^[A-Z]{2}\d{4}-[A-Z]{4}\d{5}_\d{2}-([A-Z0-9]{16})/i);
+  if (cid) return cid[1];
+  const junk = t => !t.trim() || ID_RE.test(t) || /^\s*(v|ver|version)?\s*\d+([._]\d+)*\s*$/i.test(t) ||
+    /^\s*(usa|eur|eu|us|jp|jpn|asia|uk|multi\d*|fake|fpkg|update|patch|dlc|backport|\d+\.\d+\+?)\s*$/i.test(t);
+  const inside = []; n.replace(/[\[(]([^\])]*)[\])]/g, (_, t) => { inside.push(t); return ""; });
+  let out = n.replace(/[\[(][^\])]*[\])]/g, " ").replace(/_/g, " ");
+  out = out.replace(ID_RE, " ").replace(/\b(v|ver)\s?\d+([._]\d+)+\b/gi, " ");
+  out = out.replace(/\s+/g, " ").replace(/^[\s\-–.,+]+|[\s\-–.,+]+$/g, "");
+  if (out) return out;
+  const t = inside.find(x => !junk(x));
+  return t ? t.trim() : (nameTitleId(n) || n);
+}
+function pkgLabel(info) {
+  const bits = [];
+  if (info.ps5) bits.push("PS5");
+  if (!info.valid) bits.push("not a valid package");
+  if (info.title_id) bits.push(esc(info.title_id));
+  if (info.version) bits.push("v" + esc(info.version));
+  if (info.sys_ver) bits.push("needs FW " + esc(info.sys_ver));
+  return bits.join(" · ");
+}
+
+/* ---------- games already on the PS5 ---------- */
+let installed = {};          /* title id -> { title, version } */
+async function loadInstalled() {
+  try { installed = (await api("/api/installed")).titles || {}; } catch (e) { installed = {}; }
+}
+function verCmp(a, b) {
+  const x = String(a || "").split(/[^0-9]+/).filter(Boolean).map(Number), y = String(b || "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; }
+  return 0;
+}
+/* What this package means for the console: "installed" (same or older
+   version already there), "update" (newer than the installed version),
+   "needs-base" (an update whose game isn't installed), or "". */
+function pkgState(info, name) {
+  const tid = info.title_id || nameTitleId(name || "");
+  const inst = tid && installed[tid];
+  const isUpdate = info.category === "Update";
+  if (!inst) return { state: isUpdate ? "needs-base" : "", inst: null };
+  if (info.version && inst.version && verCmp(info.version, inst.version) > 0) return { state: "update", inst, isUpdate };
+  return { state: "installed", inst, isUpdate };
+}
+function stateBadge(st) {
+  if (st.state === "installed") return `<span class="badge ok">Installed${st.inst.version ? " v" + esc(st.inst.version) : ""}</span>`;
+  if (st.state === "update") return `<span class="badge new">${st.isUpdate ? "Update available" : "Newer version"}</span>`;
+  if (st.state === "needs-base") return `<span class="badge warn">Game not installed</span>`;
+  return "";
+}
+
+/* ---------- NAS list / form ---------- */
+let nasList = [], editId = "", cur = { nas: null, path: "" };
+async function loadNas() {
+  const j = await api("/api/nas"); nasList = j.nas;
+  const el = $("#nas-list");
+  if (!nasList.length) { el.innerHTML = `<div class="card muted">No NAS added yet. Press "Add NAS" and enter your NAS's IP address. Leave the username blank for guest shares.</div>`; return; }
+  el.innerHTML = nasList.map(n => `<div class="card nascard">
+    <div><div style="font-weight:600;font-size:17px">${esc(n.name)}</div>
+    <div class="sub">smb://${esc(n.host)}${n.share ? "/" + esc(n.share) : ""} · ${n.user ? esc(n.user) : "guest"}</div></div>
+    <div class="row"><button class="btn primary" data-open="${esc(n.id)}">Open</button>
+    <button class="btn" data-edit="${esc(n.id)}">Edit</button>
+    <button class="btn danger" data-del="${esc(n.id)}">Remove</button></div></div>`).join("");
+  el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openNas(b.dataset.open));
+  el.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => editNas(b.dataset.edit));
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const n = nasList.find(x => x.id === b.dataset.del);
+    if (!await modal("Remove NAS", `Remove <b>${esc(n.name)}</b> from NASPkg? Files on the NAS are not touched.`, "Remove")) return;
+    try { await api("/api/nas/delete", { id: n.id }, "POST"); loadNas(); } catch (e) { toast(e.message, 1); }
+  });
+}
+function editNas(id) {
+  const n = nasList.find(x => x.id === id) || {};
+  editId = id || "";
+  $("#nas-form-title").textContent = id ? "Edit NAS" : "Add NAS";
+  $("#f-name").value = n.name || ""; $("#f-host").value = n.host || ""; $("#f-user").value = n.user || "";
+  $("#f-pass").value = ""; $("#f-share").value = n.share || ""; $("#f-domain").value = n.domain || "";
+  $("#f-pass").placeholder = n.has_password ? "(unchanged)" : "";
+  $("#f-hint").textContent = "";
+  $("#nas-form").classList.remove("hidden"); $("#f-host").focus();
+}
+$("#add-nas").onclick = () => editNas("");
+$("#f-cancel").onclick = () => $("#nas-form").classList.add("hidden");
+$("#f-save").onclick = async () => {
+  const p = { id: editId, name: $("#f-name").value, host: $("#f-host").value.trim(), user: $("#f-user").value,
+              pass: $("#f-pass").value, share: $("#f-share").value, domain: $("#f-domain").value };
+  if (!p.host) { toast("Enter the NAS IP address", 1); return; }
+  $("#f-hint").textContent = "Saving…";
+  try {
+    const j = await api("/api/nas/save", p, "POST");
+    $("#nas-form").classList.add("hidden"); await loadNas();
+    openNas(j.id);
+  } catch (e) { $("#f-hint").textContent = ""; toast(e.message, 1); }
+};
+
+/* ---------- SMB browsing ---------- */
+function openNas(id) {
+  cur.nas = nasList.find(x => x.id === id);
+  $("#nas-home").classList.add("hidden"); $("#nas-browse").classList.remove("hidden");
+  browse(cur.nas.share || "");
+}
+$("#smb-back").onclick = () => { $("#nas-browse").classList.add("hidden"); $("#nas-home").classList.remove("hidden"); };
+function crumbs(el, root, path, cb, sep) {
+  const parts = path ? path.split("/").filter(Boolean) : [];
+  let html = `<a data-p="">${esc(root)}</a>`, acc = "";
+  parts.forEach(p => { acc += (acc || sep ? "/" : "") + p; html += ` / <a data-p="${esc(acc)}">${esc(p)}</a>`; });
+  el.innerHTML = html;
+  el.querySelectorAll("a").forEach(a => a.onclick = () => cb(a.dataset.p));
+}
+async function browse(path) {
+  cur.path = path;
+  crumbs($("#smb-crumbs"), cur.nas.name, path, browse);
+  $("#smb-games").disabled = !path;
+  const tb = $("#smb-table");
+  tb.innerHTML = `<tr><td class="muted">Loading…</td></tr>`;
+  try {
+    let rows;
+    if (!path) {
+      const j = await api("/api/smb/shares", { id: cur.nas.id });
+      rows = j.shares.map(s => ({ name: s, dir: true }));
+      if (!rows.length) throw new Error("No shares found. Edit the NAS and type the share name.");
+    } else {
+      rows = (await api("/api/smb/list", { id: cur.nas.id, path })).entries;
+    }
+    rows.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    tb.innerHTML = rows.length ? "" : `<tr><td class="muted">This folder is empty.</td></tr>`;
+    rows.forEach(e => tb.appendChild(smbRow(e, path)));
+  } catch (e) {
+    tb.innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`;
+  }
+}
+function smbRow(e, path) {
+  const full = path ? path + "/" + e.name : e.name;
+  const tr = document.createElement("tr");
+  const icon = e.dir ? "📁" : isPkg(e.name) ? "🎮" : "📄";
+  tr.innerHTML = `<td class="name"><div class="namecell"><span class="ico">${icon}</span>
+      <div><div class="t">${esc(e.name)}</div><div class="sub"></div></div></div></td>
+    <td class="size">${e.dir ? "" : fmtSize(e.size)}</td>
+    <td class="act"></td>`;
+  const act = tr.querySelector(".act");
+  if (e.dir) {
+    tr.querySelector(".name").onclick = () => browse(full);
+    if (path) act.appendChild(button("Copy to PS5", "", () => copyFromNas(full)));
+  } else {
+    if (isPkg(e.name)) {
+      act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size,
+        state: tr._info && pkgState(tr._info, e.name),
+        run: () => api("/api/smb/install", { id: cur.nas.id, path: full, title: (tr._info && tr._info.title) || cleanName(e.name) }, "POST") })));
+      queueInfo(async () => {
+        const info = (await api("/api/smb/pkginfo", { id: cur.nas.id, path: full })).info;
+        if (!info.valid) { tr.querySelector(".sub").textContent = "Not a valid package"; return; }
+        fillRow(tr, e.name, info);
+        if (info.has_icon) setIcon(tr.querySelector(".ico"), "/api/smb/icon?" + new URLSearchParams({ id: cur.nas.id, path: full }));
+      });
+    }
+    act.appendChild(button("Copy to PS5", "", () => copyFromNas(full)));
+  }
+  return tr;
+}
+function withTitleId(info, name) {
+  if (!info.title_id && nameTitleId(name)) return Object.assign({}, info, { title_id: nameTitleId(name) });
+  return info;
+}
+function fillRow(tr, name, info) {
+  tr._info = info;
+  if (!info.valid) { tr.querySelector(".sub").textContent = "Not a valid package"; return; }
+  const title = info.title || cleanName(name);
+  tr.querySelector(".t").innerHTML = esc(title) + (info.category ? `<span class="badge">${esc(info.category)}</span>` : "") + stateBadge(pkgState(info, name));
+  const lbl = pkgLabel(withTitleId(info, name));
+  tr.querySelector(".sub").innerHTML = esc(name) + (lbl ? " · " + lbl : "");
+}
+function setIcon(el, src) { const img = new Image(); img.onload = () => { el.innerHTML = ""; el.appendChild(img); }; img.src = src; }
+function button(text, cls, fn) { const b = document.createElement("button"); b.className = "btn small " + (cls || ""); b.textContent = text; b.onclick = ev => { ev.stopPropagation(); fn(); }; return b; }
+/* Install dialog: the PS5 decides the drive (Settings > Storage >
+   Installation location), so show where that is and how much space is free. */
+async function confirmInstall(o) {
+  let drives = [];
+  try { drives = (await api("/api/storage")).drives; } catch (e) {}
+  const rows = drives.map(d => `<tr><td>${esc(d.label)}</td><td class="size">${fmtSize(d.free)} free of ${fmtSize(d.total)}</td></tr>`).join("");
+  const html = `<p style="margin-top:0"><b>${esc(o.title)}</b>${o.size ? " · " + fmtSize(o.size) : ""}</p>
+    <p class="muted">The PS5 picks the drive itself. To choose console storage or your M.2 SSD, change
+    <b>Settings &gt; Storage &gt; Installation location</b> on the PS5 before installing
+    (PS4 packages use the "PS4 games and apps" setting).</p>
+    ${rows ? `<table style="margin-top:6px">${rows}</table>` : ""}
+    ${o.state && o.state.state === "installed" ? `<p style="color:var(--warn)">This game is already installed${o.state.inst.version ? " (v" + esc(o.state.inst.version) + ")" : ""}. Installing it again replaces it.</p>` : ""}
+    ${o.state && o.state.state === "needs-base" ? `<p style="color:var(--warn)">This is an update, and its game isn't installed on this PS5. Install the game first.</p>` : ""}
+    <p class="muted" style="margin-bottom:0">If another game is installing, this one waits its turn in the install queue. Keep NASPkg running until it finishes.</p>`;
+  if (!await modal("Install", html, "Install")) return;
+  try { queueToast(await o.run(), o.title); }
+  catch (e) { toast(e.message, 1); }
+}
+function queueToast(j, title) {
+  if (j.position === 0) toast(title + " is already in the install queue.");
+  else if (j.position === 1) toast("Install started: " + title + ". Progress is in Activity.");
+  else toast(title + " added to the install queue (number " + j.position + ").");
+}
+async function copyFromNas(path) {
+  const dest = await ask("Copy to PS5", "Destination folder on the PS5", localStorage.naspkgDest || "/data/pkg");
+  if (!dest) return;
+  try { localStorage.naspkgDest = dest; } catch (e) {}
+  try { await api("/api/local/mkdir", { path: dest }, "POST"); } catch (e) {}
+  try { await api("/api/smb/copy", { id: cur.nas.id, path, to: dest }, "POST"); toast("Copy started. See Activity."); }
+  catch (e) { toast(e.message, 1); }
+}
+
+/* ---------- Games view ---------- */
+let games = [], gamesSrc = null, gamesLoading = false;
+const GAMES_HINT = 'Open a NAS folder and press "Show games in this folder". NASPkg remembers it and opens it here every time.';
+$("#smb-games").onclick = async () => {
+  try { await api("/api/settings/games", { id: cur.nas.id, path: cur.path }, "POST"); }
+  catch (e) { toast("Could not remember this folder: " + e.message, 1); }
+  scanGames(cur.nas, cur.path);
+};
+async function scanGames(nas, path) {
+  gamesSrc = { nas, path }; gamesLoading = true;
+  showTab("games");
+  $("#games-src").textContent = `Searching ${nas.name}/${path} …`;
+  $("#games-grid").innerHTML = "";
+  games = [];
+  try {
+    await loadInstalled();
+    const j = await api("/api/smb/scan", { id: nas.id, path });
+    games = j.pkgs.map(p => ({ ...p, nas }));
+    $("#games-src").textContent = `${games.length} package${games.length === 1 ? "" : "s"} in ${nas.name}/${path}` + (j.truncated ? " (first 2000 shown)" : "");
+    renderGames();
+  } catch (e) { $("#games-src").textContent = `${nas.name}/${path}: ${e.message}`; }
+  gamesLoading = false;
+}
+async function openSavedGames() {
+  try {
+    const st = await api("/api/settings");
+    if (!st.games_nas) { $("#games-src").textContent = GAMES_HINT; return; }
+    if (!nasList.length) await loadNas();
+    const nas = nasList.find(n => n.id === st.games_nas);
+    if (!nas) { $("#games-src").textContent = "The saved NAS was removed. " + GAMES_HINT; return; }
+    scanGames(nas, st.games_path);
+  } catch (e) { $("#games-src").textContent = e.message; }
+}
+$("#games-refresh").onclick = () => { if (gamesSrc) scanGames(gamesSrc.nas, gamesSrc.path); else openSavedGames(); };
+$("#games-forget").onclick = async () => {
+  try { await api("/api/settings/games", { id: "" }, "POST"); } catch (e) { toast(e.message, 1); return; }
+  gamesSrc = null; games = []; $("#games-grid").innerHTML = ""; $("#games-src").textContent = GAMES_HINT;
+  toast("Games folder forgotten");
+};
+let picking = false;
+function renderGames() {
+  const grid = $("#games-grid"); grid.innerHTML = "";
+  games.forEach(g => {
+    const d = document.createElement("div"); d.className = "game";
+    d.innerHTML = `<input type="checkbox" class="pick${picking ? "" : " hidden"}" aria-label="Select">
+      <div class="art">🎮</div><div class="info"><div class="t">${esc(cleanName(g.name))}</div>
+      <div class="sub meta"></div><div class="sub note"></div><div class="sub">${fmtSize(g.size)}</div></div>`;
+    g.title = cleanName(g.name);
+    g.picked = false;
+    const pick = d.querySelector(".pick");
+    pick.onchange = () => { g.picked = pick.checked; d.classList.toggle("picked", g.picked); pickSummary(); };
+    d.querySelector(".art").onclick = () => { if (picking) { pick.checked = !pick.checked; pick.onchange(); } };
+    g.btn = button("Install", "primary", () => confirmInstall({ title: g.title, size: g.size, state: g.info && pkgState(g.info, g.name),
+      run: () => api("/api/smb/install", { id: g.nas.id, path: g.path, title: g.title }, "POST") }));
+    d.appendChild(g.btn);
+    g.el = d; grid.appendChild(d);
+    queueInfo(async () => {
+      const info = (await api("/api/smb/pkginfo", { id: g.nas.id, path: g.path })).info;
+      g.info = info;
+      if (info.title) g.title = info.title;
+      d.querySelector(".meta").innerHTML = info.valid ? pkgLabel(withTitleId(info, g.name)) : "Not a valid package";
+      if (info.has_icon) setIcon(d.querySelector(".art"), "/api/smb/icon?" + new URLSearchParams({ id: g.nas.id, path: g.path }));
+      updateStates();
+      applyFilter();
+    });
+  });
+  pickSummary();
+}
+/* Badges for every card: installed / update available, and on an installed
+   game, a note when this folder has a newer update for it. */
+function updateStates() {
+  const newest = {};   /* title id -> newest update package version in this folder */
+  games.forEach(g => {
+    if (!g.info || !g.info.valid) return;
+    const tid = g.info.title_id || nameTitleId(g.name);
+    g.st = pkgState(g.info, g.name);
+    if (tid && g.st.state === "update" && g.info.category !== "Game" && (!newest[tid] || verCmp(g.info.version, newest[tid]) > 0)) newest[tid] = g.info.version;
+  });
+  games.forEach(g => {
+    if (!g.info || !g.el) return;
+    const tid = g.info.title_id || nameTitleId(g.name);
+    g.el.querySelector(".t").innerHTML = esc(g.title) + (g.info.category ? `<span class="badge">${esc(g.info.category)}</span>` : "") + stateBadge(g.st || {});
+    const note = g.st && g.st.state === "installed" && newest[tid] && g.info.category === "Game" ? `Update v${esc(newest[tid])} is in this folder` : "";
+    g.el.querySelector(".note").innerHTML = note;
+    g.btn.textContent = g.st && g.st.state === "update" && g.st.isUpdate ? "Install update" : g.st && g.st.state === "installed" ? "Reinstall" : "Install";
+    g.btn.classList.toggle("primary", !(g.st && g.st.state === "installed"));
+  });
+  pickSummary();
+}
+function pickSummary() {
+  const vis = games.filter(g => g.el && g.el.style.display !== "none");
+  const ups = games.filter(g => g.st && g.st.state === "update").length;
+  const inst = games.filter(g => g.st && g.st.state === "installed").length;
+  const n = games.filter(g => g.picked).length;
+  $("#games-summary").textContent = games.length ? [inst ? `${inst} already installed` : "", ups ? `${ups} newer than what's installed` : ""].filter(Boolean).join(" · ") : "";
+  $("#games-install-picked").textContent = `Install selected (${n})`;
+  $("#games-install-picked").disabled = !n;
+  $("#games-pick-updates").disabled = !ups;
+  void vis;
+}
+function setPicking(on) {
+  picking = on;
+  $("#games-select").textContent = on ? "Done" : "Select games";
+  ["#games-pick-updates", "#games-pick-none", "#games-install-picked"].forEach(id => $(id).classList.toggle("hidden", !on));
+  games.forEach(g => { if (!g.el) return; const c = g.el.querySelector(".pick"); c.classList.toggle("hidden", !on);
+    if (!on) { c.checked = false; g.picked = false; g.el.classList.remove("picked"); } });
+  pickSummary();
+}
+function pickWhere(fn) {
+  games.forEach(g => { if (!g.el) return; const c = g.el.querySelector(".pick"); g.picked = fn(g); c.checked = g.picked; g.el.classList.toggle("picked", g.picked); });
+  pickSummary();
+}
+$("#games-select").onclick = () => setPicking(!picking);
+$("#games-pick-updates").onclick = () => pickWhere(g => !!(g.st && g.st.state === "update"));
+$("#games-pick-none").onclick = () => pickWhere(() => false);
+$("#games-install-picked").onclick = async () => {
+  const list = games.filter(g => g.picked);
+  if (!list.length) return;
+  const again = list.filter(g => g.st && g.st.state === "installed").length;
+  const html = `<p style="margin-top:0">${list.length} game${list.length === 1 ? "" : "s"} will install one after another:</p>
+    <ul style="margin:0 0 8px 18px;padding:0">${list.slice(0, 12).map(g => `<li>${esc(g.title)} ${stateBadge(g.st || {})}</li>`).join("")}${list.length > 12 ? `<li>and ${list.length - 12} more</li>` : ""}</ul>
+    ${again ? `<p style="color:var(--warn)">${again} of them ${again === 1 ? "is" : "are"} already installed and will be replaced.</p>` : ""}
+    <p class="muted" style="margin-bottom:0">The PS5 installs to Settings &gt; Storage &gt; Installation location. Keep NASPkg running until the queue is done (see Activity).</p>`;
+  if (!await modal("Install selected", html, "Add to queue")) return;
+  let added = 0, failed = 0;
+  for (const g of list) {
+    try { await api("/api/smb/install", { id: g.nas.id, path: g.path, title: g.title }, "POST"); added++; }
+    catch (e) { failed++; toast(g.title + ": " + e.message, 1); }
+  }
+  setPicking(false);
+  if (added) toast(`${added} game${added === 1 ? "" : "s"} added to the install queue. Progress is in Activity.`);
+};
+function applyFilter() {
+  const q = $("#games-filter").value.toLowerCase();
+  games.forEach(g => { if (g.el) g.el.style.display = !q || ((g.title || "") + " " + g.name + " " + ((g.info && g.info.title_id) || "")).toLowerCase().includes(q) ? "" : "none"; });
+}
+$("#games-filter").oninput = applyFilter;
+
+/* ---------- local files ---------- */
+const loc = { path: "/data", loaded: false, clip: null };
+async function loadLocal(path) {
+  loc.path = path; loc.loaded = true;
+  crumbs($("#loc-crumbs"), "/", path.replace(/^\/+/, ""), p => loadLocal(p || "/"), true);
+  const tb = $("#loc-table");
+  tb.innerHTML = `<tr><td class="muted">Loading…</td></tr>`;
+  try {
+    const rows = (await api("/api/local/list", { path })).entries;
+    rows.sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    tb.innerHTML = rows.length ? "" : `<tr><td class="muted">This folder is empty.</td></tr>`;
+    rows.forEach(e => tb.appendChild(localRow(e, path)));
+  } catch (e) { tb.innerHTML = `<tr><td style="color:var(--bad)">${esc(e.message)}</td></tr>`; }
+}
+function localRow(e, path) {
+  const full = path === "/" ? "/" + e.name : path + "/" + e.name;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="name"><div class="namecell"><span class="ico">${e.dir ? "📁" : isPkg(e.name) ? "🎮" : "📄"}</span>
+    <div><div class="t">${esc(e.name)}</div><div class="sub"></div></div></div></td>
+    <td class="size">${e.dir ? "" : fmtSize(e.size)}</td><td class="date">${fmtDate(e.mtime)}</td><td class="act"></td>`;
+  const act = tr.querySelector(".act");
+  if (e.dir) tr.querySelector(".name").onclick = () => loadLocal(full);
+  if (!e.dir && isPkg(e.name)) {
+    act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size,
+      state: tr._info && pkgState(tr._info, e.name),
+      run: () => api("/api/local/install", { path: full, title: (tr._info && tr._info.title) || cleanName(e.name) }, "POST") })));
+    queueInfo(async () => {
+      const info = (await api("/api/local/pkginfo", { path: full })).info;
+      fillRow(tr, e.name, info);
+      if (info.has_icon) setIcon(tr.querySelector(".ico"), "/api/local/icon?" + new URLSearchParams({ path: full }));
+    });
+  }
+  if (!e.dir) { const a = button("Download", "", () => { location.href = "/fs" + full.split("/").map(encodeURIComponent).join("/"); }); act.appendChild(a); }
+  act.appendChild(button("Copy", "", () => setClip(full)));
+  act.appendChild(button("Rename", "", async () => {
+    const n = await ask("Rename", "New name", e.name); if (!n || n === e.name) return;
+    try { await api("/api/local/rename", { from: full, to: joinP(path, n) }, "POST"); loadLocal(path); } catch (err) { toast(err.message, 1); }
+  }));
+  act.appendChild(button("Delete", "danger", async () => {
+    if (!await modal("Delete", `Delete <b>${esc(full)}</b>${e.dir ? " and everything inside it" : ""}? This cannot be undone.`, "Delete")) return;
+    try { await api("/api/local/delete", { path: full }, "POST"); loadLocal(path); } catch (err) { toast(err.message, 1); }
+  }));
+  return tr;
+}
+function setClip(p) { loc.clip = p; $("#clip-text").textContent = "Copy " + p + " → open the destination folder, then "; $("#clip").classList.remove("hidden"); }
+$("#clip-clear").onclick = () => { loc.clip = null; $("#clip").classList.add("hidden"); };
+$("#clip-paste").onclick = async () => {
+  try { await api("/api/local/copy", { from: loc.clip, to: loc.path }, "POST"); toast("Copy started. See Activity."); $("#clip-clear").onclick(); }
+  catch (e) { toast(e.message, 1); }
+};
+$("#loc-roots").onchange = e => loadLocal(e.target.value);
+$("#loc-mkdir").onclick = async () => {
+  const n = await ask("New folder", "Folder name", ""); if (!n) return;
+  try { await api("/api/local/mkdir", { path: joinP(loc.path, n) }, "POST"); loadLocal(loc.path); } catch (e) { toast(e.message, 1); }
+};
+$("#loc-upload").onclick = () => $("#loc-file").click();
+$("#loc-file").onchange = async ev => {
+  for (const f of ev.target.files) {
+    toast("Uploading " + f.name + " …");
+    try {
+      const r = await fetch("/api/local/upload?" + new URLSearchParams({ path: joinP(loc.path, f.name) }), { method: "POST", body: f });
+      const j = await r.json(); if (!j.ok) throw new Error(j.error);
+    } catch (e) { toast(f.name + ": " + e.message, 1); }
+  }
+  ev.target.value = ""; loadLocal(loc.path); toast("Upload finished");
+};
+
+/* ---------- activity ---------- */
+const Q_LABEL = { waiting: "Waiting", installing: "Downloading from the NAS", sent: "Handed to the PS5", failed: "Failed" };
+function renderQueue(q) {
+  const el = $("#act-queue");
+  if (!q.length) { el.innerHTML = `<div class="card muted">The queue is empty. Use Install, or "Select games" on the Games tab to install several.</div>`; return; }
+  let n = 0;
+  el.innerHTML = q.slice().sort((a, b) => a.id - b.id).map(i => {
+    const pos = i.state === "waiting" ? ++n : 0;
+    const cls = i.state === "failed" ? "color:var(--bad)" : i.state === "sent" ? "color:var(--ok)" : "";
+    return `<div class="card row" style="justify-content:space-between">
+      <div><b>${esc(i.title)}</b>
+        <div class="sub" style="${cls}">${Q_LABEL[i.state] || esc(i.state)}${pos ? " · number " + pos + " in line" : ""}</div>
+        ${i.error ? `<div class="sub" style="color:var(--bad)">${esc(i.error)}</div>` : ""}</div>
+      <div class="row">
+        ${i.state === "waiting" ? `<button class="btn small" data-qremove="${i.id}">Remove</button>` : ""}
+        ${i.state === "installing" && n === 0 && q.some(x => x.state === "waiting") ? `<button class="btn small" data-qnext="1" title="Start the next game without waiting for this download to finish">Start next now</button>` : ""}
+      </div></div>`;
+  }).join("");
+  el.querySelectorAll("[data-qremove]").forEach(b => b.onclick = () => api("/api/queue/action", { action: "remove", id: b.dataset.qremove }, "POST").then(refreshActivity).catch(e => toast(e.message, 1)));
+  el.querySelectorAll("[data-qnext]").forEach(b => b.onclick = () => api("/api/queue/action", { action: "next" }, "POST").then(refreshActivity).catch(e => toast(e.message, 1)));
+}
+$("#queue-clear").onclick = () => api("/api/queue/action", { action: "clear" }, "POST").then(refreshActivity).catch(e => toast(e.message, 1));
+async function refreshActivity() {
+  if ($("#tab-activity").classList.contains("hidden")) return;
+  try {
+    const [d, qj] = await Promise.all([api("/api/jobs").then(j => j.data), api("/api/queue").catch(() => ({ queue: [] }))]);
+    renderQueue(qj.queue);
+    const hex = n => "0x" + ((n >>> 0).toString(16).padStart(8, "0"));
+    $("#act-installs").innerHTML = d.installs.length ? d.installs.slice().reverse().map(i => {
+      const local = i.path.startsWith("/");
+      const p5 = i.ps5;
+      let pct = i.size ? Math.min(100, Math.floor(i.served * 100 / i.size)) : 0;
+      let state = local ? "" : `${fmtSize(i.served)} / ${fmtSize(i.size)} sent (${pct}%)${pct < 100 && i.idle > 30 ? " · waiting for the PS5" : ""}`;
+      if (p5) {
+        if (p5.total) pct = Math.min(100, Math.floor(p5.downloaded * 100 / p5.total));
+        state = `PS5: ${esc(p5.status || "?")}` + (p5.total ? ` · ${fmtSize(p5.downloaded)} / ${fmtSize(p5.total)}` : "");
+      }
+      const err = i.result ? `Install call failed: ${hex(i.result)}` : (p5 && p5.error ? `PS5 error ${hex(p5.error)} ${esc(p5.error_text || "")}` : "");
+      return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(i.title)}</b>
+        <span class="muted">${state}</span></div>
+        ${i.result ? "" : `<div class="bar"><div style="width:${pct}%"></div></div>`}
+        ${err ? `<div class="sub" style="color:var(--bad)">${err}</div>` : ""}
+        <div class="sub">${esc(i.content_id)} · ${esc(i.path)}</div></div>`;
+    }).join("") : `<div class="card muted">No installs yet.</div>`;
+    $("#act-log").textContent = d.log.length ? d.log.join("\n") : "Nothing yet.";
+    $("#act-jobs").innerHTML = d.jobs.length ? d.jobs.slice().reverse().map(j => {
+      const pct = j.total ? Math.floor(j.done * 100 / j.total) : (j.state === "done" ? 100 : 0);
+      return `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(j.src.split("/").pop())}</b>
+        <span class="muted">${esc(j.state)} · ${j.files} file(s) · ${fmtSize(j.bytes)}</span></div>
+        ${j.state === "running" ? `<div class="sub">${esc(j.current)} ${pct}%</div><div class="bar"><div style="width:${pct}%"></div></div>` : ""}
+        ${j.error ? `<div class="sub" style="color:var(--bad)">${esc(j.error)}</div>` : ""}
+        <div class="sub">to ${esc(j.dest)}</div>
+        ${j.state === "running" ? `<button class="btn small danger" data-cancel="${j.id}" style="margin-top:8px">Cancel</button>` : ""}</div>`;
+    }).join("") : `<div class="card muted">No copies yet.</div>`;
+    document.querySelectorAll("[data-cancel]").forEach(b => b.onclick = () => api("/api/jobs/cancel", { job: b.dataset.cancel }, "POST").catch(e => toast(e.message, 1)));
+  } catch (e) {}
+}
+setInterval(refreshActivity, 2000);
+$("#quit").onclick = async () => {
+  if (!await modal("Quit NASPkg", "Stop NASPkg? Installs from the NAS that are still downloading will fail. Load naspkg.elf again to start it.", "Quit")) return;
+  try { await api("/api/quit", {}, "POST"); } catch (e) {}
+  document.body.innerHTML = '<main><div class="card">NASPkg has stopped. Load naspkg.elf again to use it.</div></main>';
+};
+
+/* ---------- start ---------- */
+api("/api/info").then(j => $("#ver").textContent = "v" + j.version + " · " + j.ip + ":" + j.port).catch(() => {});
+loadNas().catch(e => toast(e.message, 1));
+loadInstalled();
+showTab("games");
+</script>
+</body>
+</html>
