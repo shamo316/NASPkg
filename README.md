@@ -73,7 +73,7 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
 | SMB browsing, share list, guest + password login | Tested against Samba 4.19 |
 | Titles, icons, Games view | Works on a PS5 with PS4 (CUSA) and PS5 (PPSA) packages |
 | HTTP bridge (Range, keep-alive) | Tested; byte-exact vs. the source file |
-| Copy, rename, delete, upload, download | Tested on Linux |
+| Copy, rename, delete, upload, download | Tested on a PC build; not yet confirmed on a PS5 |
 | Install from the NAS | Works on a PS5 (13.60) since v0.6 |
 | Install queue | Works on a PS5 (13.60) |
 | Installed / Update available badges | Tested on a PC with test packages; **not yet confirmed on a PS5** |
@@ -96,9 +96,6 @@ NASPkg is meant for a home network you trust. Keep these in mind:
 - Web pages can send requests to NASPkg too, so avoid browsing untrusted
   sites on the PS5 or on your network while it's running.
 
-These are known limits of v0.7; an optional PIN and blocking requests from
-other websites are planned.
-
 ## Ports used
 
 | Port | Used by |
@@ -106,6 +103,19 @@ other websites are planned.
 | 3333 | NASPkg web app and install bridge |
 | 8084 | PS5 Payload Manager (not touched) |
 | 9021 | ELF loader (not touched) |
+
+## Credits
+
+- [ps5upload](https://github.com/phantomptr/ps5upload) and web-file-mgr:
+  ideas and references for the home-screen icon and for installing packages
+  over HTTP (including the cause of install error 0x80B2116F).
+- [PS5 Payload Manager](https://github.com/itsPLK/ps5-payload-manager): the
+  home-screen tile method.
+- [LibProsperoPKG](https://github.com/SvenGDK/LibProsperoPKG): reference for
+  the PS5 package format.
+- [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and
+  [libsmb2](https://github.com/sahlberg/libsmb2), which NASPkg is built on.
+- Built with help from AI (Claude).
 
 ## License
 
