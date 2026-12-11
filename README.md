@@ -74,9 +74,10 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
 | Titles, icons, Games view | Works on a PS5 with PS4 (CUSA) and PS5 (PPSA) packages |
 | HTTP bridge (Range, keep-alive) | Tested; byte-exact vs. the source file |
 | Copy, rename, delete, upload, download | Tested on Linux |
-| Install on a real PS5 (13.60) | Works since v0.6 (confirmed by installing a PS5 game from the NAS) |
-| Install queue, installed/update badges | Tested on a PC with test packages; reading installed games from `/user/appmeta` **not yet checked on a PS5** |
-| Home screen icon on a real PS5 | **Not tested yet**; same method as PS5 Payload Manager |
+| Install from the NAS | Works on a PS5 (13.60) since v0.6 |
+| Install queue | Works on a PS5 (13.60) |
+| Installed / Update available badges | Tested on a PC with test packages; **not yet confirmed on a PS5** |
+| Home screen icon | Works on a PS5 (13.60) |
 | Remembered Games folder | Tested (page reload and server restart) |
 
 ## Security
