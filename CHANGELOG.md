@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.8 - 2026-12-11
+
+- **Saved NAS passwords are encrypted.** NASPkg makes a random 256-bit key on
+  your PS5 the first time it runs (`/data/naspkg/nas.key`) and encrypts each
+  saved password with it (XChaCha20-Poly1305, via Monocypher), as ps5upload
+  does for its SMB shares. A `nas.cfg` from v0.7 or older is converted
+  automatically the first time v0.8 starts; nothing to re-enter.
+- **The settings folder is off limits in the web app.** Console files,
+  downloads (`/fs`), copy, move, rename, delete and upload all refuse
+  `/data/naspkg` (also under its `/user/data` name, any upper/lower case,
+  extra slashes or links to it), refuse deleting or moving a folder that
+  contains it, and hide it from folder listings, the way ps5upload hides its
+  saved-shares folder.
+- Saved passwords are still never sent back by the app (only whether one is
+  set).
+- **Games filters: All, Installed, Not installed**, each with a count, above
+  the game cards. "Installed" includes games where the package on the NAS is
+  newer than the installed version. The choice is remembered, works together
+  with the search box, and **Select all newer versions** only picks the games
+  that are showing.
+- **Queue fixes:**
+  - If the NAS connection dropped while the queue was idle (NAS asleep,
+    network blip), the next queued game failed. The queue now reconnects and
+    tries once more.
+  - Installing an update could end its queue item right away, because the PS5
+    still reported the game's earlier finished download for the same content
+    ID. Old "finished" or error states from before the install started are now
+    ignored until the new download shows progress.
+  - **Start next now** pressed just as a game finished could skip the next
+    game too. It now applies only to the game it was pressed for.
+
 ## v0.7 - 2026-12-04
 
 - **Install queue.** Every Install now goes into a queue, and games install

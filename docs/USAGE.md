@@ -150,6 +150,10 @@ NASPkg checks which games are on the PS5 and their version (from
 - An installed game's card also says when a newer update for it is in the
   same folder.
 
+Above the cards, **All**, **Installed** and **Not installed** filter the
+list, each with a count. Installed includes games where the package is newer
+than the version on the PS5; packages still being read only show under All.
+
 The summary next to **Select games** counts how many are installed and how
 many are newer. Press **Refresh** after installs to update the badges.
 
@@ -186,9 +190,12 @@ Be careful deleting outside `/data` and USB drives.
 - Remembered Games folder: `/data/naspkg/settings.cfg`.
 - Home screen tile: `/user/app/NASP00001`.
 - NASPkg's console log is printed to the payload loader's output (klog).
-- Saved NAS list: `/data/naspkg/nas.cfg`. **Passwords are stored in plain
-  text** in this file, like most PS5 homebrew. Use a NAS account that can only
-  read the games share.
+- Saved NAS list: `/data/naspkg/nas.cfg`. Passwords in it are encrypted with
+  the key in `/data/naspkg/nas.key`, which NASPkg makes the first time it
+  runs. If `nas.key` is deleted or lost, NASPkg can't read the saved
+  passwords: the NAS entries stay, and you type each password again.
+- NASPkg's own file manager hides `/data/naspkg` and can't open, copy or delete it, so the
+  settings and key can't be read through the web app.
 - Anyone on your home network can open NASPkg while it runs. Don't run it on
   networks you don't trust.
 

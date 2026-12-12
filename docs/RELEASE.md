@@ -4,8 +4,9 @@ A checklist for publishing a new version on GitHub.
 
 ## 1. Before you commit
 
-- [ ] **No settings files.** Never commit `nas.cfg` or `settings.cfg`
-      (`nas.cfg` holds NAS passwords in plain text). `.gitignore` already
+- [ ] **No settings files.** Never commit `nas.cfg`, `nas.key` or
+      `settings.cfg` (`nas.cfg` holds NAS passwords, `nas.key` the key that
+      unlocks them). `.gitignore` already
       excludes them, but check GitHub Desktop's list of changed files anyway.
 - [ ] **No builds.** `.elf` files and `release/` are ignored. Builds go on
       the GitHub Release (step 4), not in the repo.

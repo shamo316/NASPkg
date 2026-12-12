@@ -15,7 +15,8 @@ PYTHON ?= python3
 ELF    := naspkg.elf
 
 SRCS := src/main.c src/httpd.c src/smbconn.c src/config.c src/jobs.c \
-        src/pkginfo.c src/util.c src/platform_ps5.c gen/index_html.c gen/icon0_png.c
+        src/pkginfo.c src/util.c src/platform_ps5.c gen/index_html.c gen/icon0_png.c \
+        third_party/monocypher/monocypher.c
 
 CFLAGS := -O2 -Wall -Werror -Isrc \
           $(shell $(PS5_PAYLOAD_SDK)/bin/prospero-pkg-config libsmb2 --cflags)

@@ -7,7 +7,8 @@ PYTHON ?= python3
 BIN    := naspkg-host
 
 SRCS := src/main.c src/httpd.c src/smbconn.c src/config.c src/jobs.c \
-        src/pkginfo.c src/util.c src/platform_host.c gen/index_html.c
+        src/pkginfo.c src/util.c src/platform_host.c gen/index_html.c \
+        third_party/monocypher/monocypher.c
 
 CFLAGS ?= -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -Wno-format-truncation
 CFLAGS += -Isrc $(shell pkg-config --cflags libsmb2)

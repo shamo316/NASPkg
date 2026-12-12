@@ -7,7 +7,7 @@ their real titles and icons, and install `.pkg` files straight from the NAS**.
 It runs a small web app on the console at `http://<PS5-IP>:3333`, which you
 open in the PS5 browser or from your phone or PC.
 
-**Version 0.7.** Installing from a NAS works on a PS5 on firmware 13.60.
+**Version 0.8.** Installing from a NAS works on a PS5 on firmware 13.60.
 See [Status](#status-of-v07), and read [Security](#security) before using it
 on a shared network.
 
@@ -36,11 +36,11 @@ on a shared network.
 
 ## Quick start
 
-1. Download `naspkg-v0.7.elf` from the
+1. Download `naspkg-v0.8.elf` from the
    [Releases](../../releases) page, and load it with **PS5 Payload Manager**
    (upload it as a local payload and launch it) or any ELF loader on port 9021:
-   `nc -q0 <PS5-IP> 9021 < naspkg-v0.7.elf`
-2. A notification shows `NASPkg v0.7 - Open http://<PS5-IP>:3333`.
+   `nc -q0 <PS5-IP> 9021 < naspkg-v0.8.elf`
+2. A notification shows `NASPkg v0.8 - Open http://<PS5-IP>:3333`.
 3. Open that address in the PS5 browser, or on your phone/PC.
 4. **Add NAS** → enter the NAS IP → **Save** → pick a share → browse → **Install**.
 5. Next time, just open the **NASPkg** icon on the home screen (NASPkg must be
@@ -65,7 +65,7 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
   header of PS5 (PPSA) packages. If they can't be read, a clean name is made
   from the file name.
 
-## Status of v0.7
+## Status of v0.8
 
 | Part | Status |
 | --- | --- |
@@ -76,9 +76,10 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
 | Copy, rename, delete, upload, download | Tested on a PC build; not yet confirmed on a PS5 |
 | Install from the NAS | Works on a PS5 (13.60) since v0.6 |
 | Install queue | Works on a PS5 (13.60) |
-| Installed / Update available badges | Tested on a PC with test packages; **not yet confirmed on a PS5** |
+| Installed / Update available badges, Games filters | Works on a PS5 (13.60) |
 | Home screen icon | Works on a PS5 (13.60) |
 | Remembered Games folder | Tested (page reload and server restart) |
+| Encrypted NAS passwords, hidden settings folder | Works on a PS5 (13.60) |
 
 ## Security
 
@@ -89,10 +90,13 @@ NASPkg is meant for a home network you trust. Keep these in mind:
   start installs, and browse, upload, rename and delete files on the PS5.
   Quit NASPkg (Activity > Quit, or Payload Manager) when you're not using it,
   and don't run it on a network shared with people you don't trust.
-- **NAS passwords are saved in plain text** in `/data/naspkg/nas.cfg` on the
-  PS5. The app never shows them, but anyone who can reach NASPkg can download
-  that file. Use a **guest share or a separate read-only NAS account** for
-  NASPkg, not your main NAS login.
+- **NAS passwords are encrypted** in `/data/naspkg/nas.cfg` with a random key
+  made on your PS5 (`/data/naspkg/nas.key`), the same way ps5upload does it.
+  The app never sends a saved password back, and its file manager and
+  download links refuse to open `/data/naspkg`, so the settings and the key
+  can't be fetched through NASPkg. Someone with FTP or another file manager
+  on your PS5 could still copy both files, so a **guest share or a separate
+  read-only NAS account** is still the safest choice.
 - Web pages can send requests to NASPkg too, so avoid browsing untrusted
   sites on the PS5 or on your network while it's running.
 
@@ -113,6 +117,8 @@ NASPkg is meant for a home network you trust. Keep these in mind:
   the PS5 package format.
 - [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and
   [libsmb2](https://github.com/sahlberg/libsmb2), which NASPkg is built on.
+- [Monocypher](https://monocypher.org) (CC0 / BSD-2-Clause, in
+  `third_party/monocypher`): encrypts the saved NAS passwords.
 - Built with help from AI (Claude).
 
 ## License

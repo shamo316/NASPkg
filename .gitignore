@@ -11,4 +11,5 @@
 
 # NASPkg settings: never commit (nas.cfg holds NAS passwords)
 nas.cfg
+nas.key
 settings.cfg

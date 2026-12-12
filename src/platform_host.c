@@ -3,6 +3,7 @@
    SPDX-License-Identifier: GPL-3.0-or-later */
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/stat.h>
 
 #include "platform.h"
@@ -34,7 +35,8 @@ const char *platform_installed_root(void) { return "appmeta"; }
 const char *platform_patch_root(void) { return "patch"; }
 
 const char *platform_data_dir(void) {
-  return "naspkg-data";
+  const char *e = getenv("NASPKG_DATA");
+  return e ? e : "naspkg-data";
 }
 
 int platform_install_home_app(int port) {

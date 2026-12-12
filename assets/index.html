@@ -47,6 +47,11 @@ td.act{text-align:right;white-space:nowrap}
 .game .btn{margin:0 12px 12px}
 .badge.ok{color:var(--ok);border-color:var(--ok)}
 .badge.new{color:#fff;background:var(--accent);border-color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 10px}
+.seg button{background:var(--panel2);color:var(--text);border:0;border-right:1px solid var(--line);padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#fff}
+.seg .n{opacity:.8;margin-left:4px}
 .badge.warn{color:var(--warn);border-color:var(--warn)}
 .game{position:relative}
 .game .pick{position:absolute;top:8px;left:8px;width:26px;height:26px;margin:0;accent-color:var(--accent);z-index:2}
@@ -128,6 +133,11 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
         <button class="btn small" id="games-refresh" title="Search the folder again">Refresh</button>
         <button class="btn small" id="games-forget" title="Stop opening this folder automatically">Forget folder</button>
       </div>
+    </div>
+    <div class="seg" id="games-show" role="group" aria-label="Show">
+      <button data-show="all" class="on">All<span class="n" id="cnt-all"></span></button>
+      <button data-show="installed">Installed<span class="n" id="cnt-installed"></span></button>
+      <button data-show="not">Not installed<span class="n" id="cnt-not"></span></button>
     </div>
     <div id="games-bar">
       <button class="btn small" id="games-select">Select games</button>
@@ -519,10 +529,10 @@ function renderGames() {
       d.querySelector(".meta").innerHTML = info.valid ? pkgLabel(withTitleId(info, g.name)) : "Not a valid package";
       if (info.has_icon) setIcon(d.querySelector(".art"), "/api/smb/icon?" + new URLSearchParams({ id: g.nas.id, path: g.path }));
       updateStates();
-      applyFilter();
     });
   });
   pickSummary();
+  applyFilter();
 }
 /* Badges for every card: installed / update available, and on an installed
    game, a note when this folder has a newer update for it. */
@@ -544,6 +554,7 @@ function updateStates() {
     g.btn.classList.toggle("primary", !(g.st && g.st.state === "installed"));
   });
   pickSummary();
+  applyFilter();
 }
 function pickSummary() {
   const vis = games.filter(g => g.el && g.el.style.display !== "none");
@@ -565,7 +576,7 @@ function setPicking(on) {
   pickSummary();
 }
 function pickWhere(fn) {
-  games.forEach(g => { if (!g.el) return; const c = g.el.querySelector(".pick"); g.picked = fn(g); c.checked = g.picked; g.el.classList.toggle("picked", g.picked); });
+  games.forEach(g => { if (!g.el) return; const c = g.el.querySelector(".pick"); g.picked = g.el.style.display !== "none" && fn(g); c.checked = g.picked; g.el.classList.toggle("picked", g.picked); });
   pickSummary();
 }
 $("#games-select").onclick = () => setPicking(!picking);
@@ -588,10 +599,33 @@ $("#games-install-picked").onclick = async () => {
   setPicking(false);
   if (added) toast(`${added} game${added === 1 ? "" : "s"} added to the install queue. Progress is in Activity.`);
 };
+/* All / Installed / Not installed. "Installed" means the game is on this
+   PS5 (the same version, or this package is newer). Packages still being
+   read, or not valid packages, only show under All. */
+let gamesShow = "all";
+try { gamesShow = localStorage.getItem("naspkg.gamesShow") || "all"; } catch (e) {}
+function installKind(g) {
+  if (!g.info || !g.info.valid) return "";
+  const s = g.st && g.st.state;
+  return s === "installed" || s === "update" ? "installed" : "not";
+}
 function applyFilter() {
   const q = $("#games-filter").value.toLowerCase();
-  games.forEach(g => { if (g.el) g.el.style.display = !q || ((g.title || "") + " " + g.name + " " + ((g.info && g.info.title_id) || "")).toLowerCase().includes(q) ? "" : "none"; });
+  const cnt = { all: 0, installed: 0, not: 0 };
+  games.forEach(g => {
+    const kind = installKind(g);
+    const match = !q || ((g.title || "") + " " + g.name + " " + ((g.info && g.info.title_id) || "")).toLowerCase().includes(q);
+    if (match) { cnt.all++; if (kind) cnt[kind]++; }
+    if (g.el) g.el.style.display = match && (gamesShow === "all" || kind === gamesShow) ? "" : "none";
+  });
+  Object.keys(cnt).forEach(k => { $("#cnt-" + k).textContent = games.length ? ` (${cnt[k]})` : ""; });
+  document.querySelectorAll("#games-show button").forEach(b => b.classList.toggle("on", b.dataset.show === gamesShow));
 }
+document.querySelectorAll("#games-show button").forEach(b => b.onclick = () => {
+  gamesShow = b.dataset.show;
+  try { localStorage.setItem("naspkg.gamesShow", gamesShow); } catch (e) {}
+  applyFilter();
+});
 $("#games-filter").oninput = applyFilter;
 
 /* ---------- local files ---------- */

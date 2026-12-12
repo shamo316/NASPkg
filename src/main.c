@@ -30,7 +30,7 @@
 #include "smbconn.h"
 #include "util.h"
 
-#define NASPKG_VERSION "0.7"
+#define NASPKG_VERSION "0.8"
 #define NASPKG_PORT    3333
 
 extern const unsigned char index_html[];
@@ -91,8 +91,82 @@ static int need_smb_path(http_req_t *req, char *buf, size_t n) {
   return 0;
 }
 
-/* Local paths must be absolute and must not contain "..". */
-static int need_local_path(http_req_t *req, const char *key, char *buf, size_t n) {
+/* ------------------------------------------------------------------ */
+/* NASPkg's own folder is off limits to the web app                     */
+/* It holds nas.cfg and nas.key: with both, anyone could decrypt the    */
+/* saved NAS passwords. So nothing reachable over HTTP may read, list,  */
+/* write, move or delete it, or a folder that contains it. (Same idea   */
+/* as ps5upload's path policy for its saved shares.)                    */
+/* ------------------------------------------------------------------ */
+enum { PROT_IN = 1, PROT_CONTAINS = 2 };
+#define PROTECTED_MSG "NASPkg keeps its settings and the key to your saved NAS passwords " \
+                      "in that folder, so the web app can't open or change it."
+
+static int lower_ascii(int c) { return c >= 'A' && c <= 'Z' ? c + 32 : c; }
+
+/* p equals dir or is below it, ignoring case and repeated or trailing
+   slashes in either. */
+static int path_under(const char *p, const char *dir) {
+  if(*p != '/' || *dir != '/') return 0;
+  for(;;) {
+    while(*p == '/') p++;
+    while(*dir == '/') dir++;
+    if(!*dir) return 1;                       /* all of dir matched */
+    while(*dir && *dir != '/') {
+      if(lower_ascii((unsigned char)*p) != lower_ascii((unsigned char)*dir)) return 0;
+      p++; dir++;
+    }
+    if(*p && *p != '/') return 0;             /* "naspkg2" is not "naspkg" */
+  }
+}
+
+/* Canonical form: realpath, else the deepest existing parent's realpath
+   plus the rest (for paths that don't exist yet). */
+static void canonical_path(const char *p, char *out, size_t cap) {
+  char tmp[PATH_MAX], res[PATH_MAX];
+  if(realpath(p, res)) { snprintf(out, cap, "%s", res); return; }
+  snprintf(tmp, sizeof tmp, "%s", p);
+  for(;;) {
+    char *slash = strrchr(tmp, '/');
+    if(!slash || slash == tmp) { snprintf(out, cap, "%s", p); return; }
+    *slash = 0;
+    if(realpath(tmp, res)) break;
+  }
+  snprintf(out, cap, "%s%s", strcmp(res, "/") ? res : "", p + strlen(tmp));
+}
+
+/* Every name of the data folder: as configured, its real path, and the
+   /user and /original_user names of /data (a mount realpath can't see). */
+static int protected_dirs(char out[][PATH_MAX], int max) {
+  const char *d = platform_data_dir();
+  char abs[PATH_MAX];
+  int n = 0;
+  if(d[0] == '/') snprintf(abs, sizeof abs, "%s", d);
+  else if(!realpath(d, abs)) { char cwd[PATH_MAX]; snprintf(abs, sizeof abs, "%s/%s", getcwd(cwd, sizeof cwd) ? cwd : "", d); }
+  snprintf(out[n++], PATH_MAX, "%s", abs);
+  if(n < max) { canonical_path(abs, out[n], PATH_MAX); n++; }
+  if(!strncasecmp(abs, "/data/", 6)) {
+    if(n < max) snprintf(out[n++], PATH_MAX, "/user%s", abs);
+    if(n < max) snprintf(out[n++], PATH_MAX, "/original_user%s", abs);
+  }
+  return n;
+}
+
+/* 1 if p (absolute, normalized) touches the data folder in the given way. */
+static int path_protected(const char *p, int mode) {
+  char dirs[4][PATH_MAX], canon[PATH_MAX];
+  int n = protected_dirs(dirs, 4);
+  canonical_path(p, canon, sizeof canon);
+  for(int i = 0; i < n; i++) {
+    if(path_under(p, dirs[i]) || path_under(canon, dirs[i])) return 1;
+    if((mode & PROT_CONTAINS) && (path_under(dirs[i], p) || path_under(dirs[i], canon))) return 1;
+  }
+  return 0;
+}
+
+/* Local paths must be absolute and must not contain "..". mode says how
+   the path may relate to NASPkg's own folder (see above). */
+static int need_local_path(http_req_t *req, const char *key, char *buf, size_t n, int mode) {
   const char *p = http_param(req, key);
   if(!p || p[0] != '/') {
     http_send_error(req, 400, "Path must start with /");
@@ -105,6 +179,10 @@ static int need_local_path(http_req_t *req, const char *key, char *buf, size_t n
   }
   memmove(buf + 1, buf, strlen(buf) + 1);
   buf[0] = '/';
+  if(path_protected(buf, mode)) {
+    http_send_error(req, 403, PROTECTED_MSG);
+    return -1;
+  }
   return 0;
 }
 
@@ -519,7 +597,8 @@ static void pkgsrc_add(const nas_t *nas, const char *path, const char *key,
    that far. */
 static int start_smb_install(smbconn_t *slot, const nas_t *nas, const char *path,
                              char *title, size_t tcap, char *cid, size_t ccap,
-                             char *key, size_t kcap, char *err, size_t errlen) {
+                             char *key, size_t kcap, install_status_t *base,
+                             char *err, size_t errlen) {
   char url[2048];
   pkg_info_s pi;
   if(!ends_with_ci(path, ".pkg")) { snprintf(err, errlen, "Not a .pkg file"); return -1; }
@@ -548,6 +627,9 @@ static int start_smb_install(smbconn_t *slot, const nas_t *nas, const char *path
   snprintf(title, tcap, "%s", name);
   snprintf(cid, ccap, "%s", pi.content_id);
   install_track_start(key, name, size, pi.content_id);
+  /* what the PS5 says about this content id before we ask it to install */
+  memset(base, 0, sizeof *base);
+  platform_install_status(pi.content_id, base);
   install_log("install %s (%s) from %s", name, pi.content_id, url);
   int rc = platform_install_pkg(url, pi.content_id, name, icon_url);
   install_log("install call returned 0x%08x", (unsigned)rc);
@@ -604,28 +686,36 @@ typedef struct qitem {
   char content_id[48];
   char error[256];
   time_t added, started, ended;
+  /* What the PS5 already reported for this content id when the install
+     started. An update shares its game's content id, so an old "done" or an
+     old error can be left over from before; trust those only once this
+     install has shown progress of its own. */
+  int  base_known, base_done, saw_partial;
+  unsigned base_err;
 } qitem_t;
 
 static qitem_t g_q[QMAX];
 static pthread_mutex_t g_qlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_qcond = PTHREAD_COND_INITIALIZER;
 static int g_qnext = 1;
-static int g_qskip = 0;        /* "Start next now" pressed */
+static int g_qskip = 0;        /* id of the item "Start next now" was pressed for */
 
 #define Q_STALL_SECONDS (20 * 60)
 
 /* 1 = this NAS download is finished (or given up on), 0 = still going. */
-static int queue_check(const qitem_t *q, char *why, size_t n) {
+static int queue_check(qitem_t *q, char *why, size_t n) {
   install_status_t st;
   uint64_t size = 0, sent = 0;
   time_t last = q->started;
   install_track_get(q->key, &size, &sent, &last);
   if(!platform_install_status(q->content_id, &st) && st.known) {
-    if(st.error_code) {
+    int done = st.total && st.downloaded >= st.total;
+    if(st.total && st.downloaded < st.total) q->saw_partial = 1;
+    if(st.error_code && (q->saw_partial || !q->base_known || st.error_code != q->base_err)) {
       snprintf(why, n, "PS5 error 0x%08x %s", (unsigned)st.error_code, st.error_text);
       return -1;
     }
-    if(st.total && st.downloaded >= st.total) return 1;
+    if(done && !st.error_code && (q->saw_partial || !q->base_done)) return 1;
   }
   if(size && sent >= size) return 1;
   if(time(0) - (last > q->started ? last : q->started) > Q_STALL_SECONDS) {
@@ -649,12 +739,13 @@ static void *queue_thread(void *arg) {
     }
     if(run) {
       qitem_t copy = *run;
-      int skip = g_qskip;
+      int skip = g_qskip == run->id;
       g_qskip = 0;
       pthread_mutex_unlock(&g_qlock);
       char why[256] = "";
       int r = skip ? 1 : queue_check(&copy, why, sizeof why);
       pthread_mutex_lock(&g_qlock);
+      if(run->used && run->id == copy.id) run->saw_partial = copy.saw_partial;
       if(r && run->used && run->id == copy.id && run->state == Q_RUN) {
         run->state = r > 0 ? Q_DONE : Q_FAIL;
         snprintf(run->error, sizeof run->error, "%s", why);
@@ -677,16 +768,29 @@ static void *queue_thread(void *arg) {
     }
     next->state = Q_RUN;
     next->started = time(0);
+    g_qskip = 0;                  /* a press meant for an earlier item */
     qitem_t copy = *next;
     pthread_mutex_unlock(&g_qlock);
 
     char err[256] = "", title[256] = "", cid[48] = "", key[1100] = "";
+    install_status_t base;
+    memset(&base, 0, sizeof base);
     int rc;
     if(copy.is_smb) {
       nas_t nas;
       if(config_get(copy.nas_id, &nas)) { rc = -1; snprintf(err, sizeof err, "That NAS was removed"); }
-      else rc = start_smb_install(&conn, &nas, copy.path, title, sizeof title, cid, sizeof cid,
-                                  key, sizeof key, err, sizeof err);
+      else {
+        rc = start_smb_install(&conn, &nas, copy.path, title, sizeof title, cid, sizeof cid,
+                               key, sizeof key, &base, err, sizeof err);
+        if(rc == -1) {
+          /* the kept connection may have gone stale (NAS asleep, network
+             blip): reconnect once and try again */
+          smbconn_close(&conn);
+          err[0] = 0;
+          rc = start_smb_install(&conn, &nas, copy.path, title, sizeof title, cid, sizeof cid,
+                                 key, sizeof key, &base, err, sizeof err);
+        }
+      }
     } else {
       snprintf(key, sizeof key, "%s", copy.path);
       rc = start_local_install(copy.path, title, sizeof title, cid, sizeof cid, err, sizeof err);
@@ -700,6 +804,11 @@ static void *queue_thread(void *arg) {
       snprintf(q->content_id, sizeof q->content_id, "%s", cid);
       snprintf(q->key, sizeof q->key, "%s", key);
       q->rc = rc;
+      if(!rc && base.known) {
+        q->base_known = 1;
+        q->base_err = base.error_code;
+        q->base_done = base.total && base.downloaded >= base.total;
+      }
       if(rc) {
         q->state = Q_FAIL;
         q->ended = time(0);
@@ -785,7 +894,7 @@ static void api_smb_install(http_req_t *req) {
 static void api_local_install(http_req_t *req) {
   char path[1024];
   struct stat st;
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_IN)) return;
   if(stat(path, &st) || !S_ISREG(st.st_mode)) { http_send_error(req, 404, "File not found"); return; }
   queue_reply(req, queue_add(0, "", path, http_param(req, "title")), path);
 }
@@ -830,7 +939,7 @@ static void api_queue_action(http_req_t *req) {
     if(!q->used) continue;
     if(!strcmp(act, "remove") && q->id == id && q->state == Q_WAIT) { q->state = Q_REMOVED; done = 1; }
     else if(!strcmp(act, "clear") && q->state != Q_WAIT && q->state != Q_RUN) { q->used = 0; done = 1; }
-    else if(!strcmp(act, "next") && q->state == Q_RUN) { g_qskip = 1; done = 1; }
+    else if(!strcmp(act, "next") && q->state == Q_RUN) { g_qskip = q->id; done = 1; }
   }
   pthread_cond_broadcast(&g_qcond);
   pthread_mutex_unlock(&g_qlock);
@@ -1102,7 +1211,7 @@ static void pkg_source(http_req_t *req) {
 
 static void api_local_list(http_req_t *req) {
   char path[1024];
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_IN)) return;
   DIR *d = opendir(path);
   if(!d) {
     char msg[300];
@@ -1122,6 +1231,7 @@ static void api_local_list(http_req_t *req) {
     char full[2048];
     struct stat st;
     snprintf(full, sizeof full, "%s%s%s", path, path[1] ? "/" : "", e->d_name);
+    if(path_protected(full, PROT_IN)) continue;   /* NASPkg's own folder stays hidden */
     int ok = !stat(full, &st);
     if(!first) strbuf_append(&sb, ",");
     first = 0;
@@ -1141,7 +1251,7 @@ static void api_local_pkginfo(http_req_t *req, int want_icon) {
   char path[1024];
   struct stat st;
   pkg_info_s pi;
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_IN)) return;
   int fd = open(path, O_RDONLY);
   if(fd < 0 || fstat(fd, &st)) {
     if(fd >= 0) close(fd);
@@ -1205,7 +1315,7 @@ static int rm_rf(const char *path, int depth) {
 
 static void api_local_delete(http_req_t *req) {
   char path[1024], msg[300];
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_CONTAINS)) return;
   if(protected_path(path)) { http_send_error(req, 403, "Refusing to delete a top-level folder"); return; }
   if(rm_rf(path, 0)) {
     snprintf(msg, sizeof msg, "Delete failed: %s", strerror(errno));
@@ -1217,7 +1327,7 @@ static void api_local_delete(http_req_t *req) {
 
 static void api_local_mkdir(http_req_t *req) {
   char path[1024], msg[300];
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_IN)) return;
   if(mkdir(path, 0777)) {
     snprintf(msg, sizeof msg, "Could not create folder: %s", strerror(errno));
     http_send_error(req, 500, msg);
@@ -1228,8 +1338,8 @@ static void api_local_mkdir(http_req_t *req) {
 
 static void api_local_rename(http_req_t *req) {
   char from[1024], to[1024], msg[300];
-  if(need_local_path(req, "from", from, sizeof from) ||
-     need_local_path(req, "to", to, sizeof to)) return;
+  if(need_local_path(req, "from", from, sizeof from, PROT_CONTAINS) ||
+     need_local_path(req, "to", to, sizeof to, PROT_IN)) return;
   if(protected_path(from)) { http_send_error(req, 403, "Refusing to move a top-level folder"); return; }
   if(rename(from, to)) {
     snprintf(msg, sizeof msg, "Rename failed: %s", strerror(errno));
@@ -1241,8 +1351,8 @@ static void api_local_rename(http_req_t *req) {
 
 static void api_local_copy(http_req_t *req) {
   char from[1024], to[1024], err[256], extra[32];
-  if(need_local_path(req, "from", from, sizeof from) ||
-     need_local_path(req, "to", to, sizeof to)) return;
+  if(need_local_path(req, "from", from, sizeof from, PROT_CONTAINS) ||
+     need_local_path(req, "to", to, sizeof to, PROT_IN)) return;
   int id = job_start_local_copy(from, to, err, sizeof err);
   if(id < 0) { http_send_error(req, 500, err); return; }
   snprintf(extra, sizeof extra, "\"job\":%d", id);
@@ -1253,7 +1363,7 @@ static void api_smb_copy(http_req_t *req) {
   nas_t nas;
   char path[1024], to[1024], err[256], extra[32];
   if(need_nas(req, &nas) || need_smb_path(req, path, sizeof path) ||
-     need_local_path(req, "to", to, sizeof to)) return;
+     need_local_path(req, "to", to, sizeof to, PROT_IN)) return;
   int id = job_start_smb_copy(&nas, path, to, err, sizeof err);
   if(id < 0) { http_send_error(req, 500, err); return; }
   snprintf(extra, sizeof extra, "\"job\":%d", id);
@@ -1262,7 +1372,7 @@ static void api_smb_copy(http_req_t *req) {
 
 static void api_local_upload(http_req_t *req) {
   char path[1024], msg[300];
-  if(need_local_path(req, "path", path, sizeof path)) return;
+  if(need_local_path(req, "path", path, sizeof path, PROT_IN)) return;
   int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
   if(fd < 0) {
     snprintf(msg, sizeof msg, "Could not create file: %s", strerror(errno));
@@ -1294,6 +1404,7 @@ static void local_download(http_req_t *req) {
   if(path_normalize_rel(path)) { http_send_error(req, 400, "Bad path"); return; }
   memmove(path + 1, path, strlen(path) + 1);
   path[0] = '/';
+  if(path_protected(path, PROT_IN)) { http_send_error(req, 403, PROTECTED_MSG); return; }
   int fd = open(path, O_RDONLY);
   if(fd < 0 || fstat(fd, &st) || S_ISDIR(st.st_mode)) {
     if(fd >= 0) close(fd);
@@ -1546,6 +1657,12 @@ int main(int argc, char **argv) {
     platform_notify("NASPkg: package installer unavailable, installs will fail");
   }
   config_load();
+  {
+    /* log what the folder block covers, for troubleshooting from klog */
+    char dirs[4][PATH_MAX];
+    int n = protected_dirs(dirs, 4);
+    for(int i = 0; i < n; i++) printf("NASPkg: web app can't open %s\n", dirs[i]);
+  }
 
   int srv = httpd_listen(NASPKG_PORT);
   if(srv < 0) {
