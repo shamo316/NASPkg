@@ -6,7 +6,7 @@ CC     ?= cc
 PYTHON ?= python3
 BIN    := naspkg-host
 
-SRCS := src/main.c src/httpd.c src/smbconn.c src/config.c src/jobs.c \
+SRCS := src/main.c src/httpd.c src/ftpd.c src/ftp_ps5.c src/smbconn.c src/config.c src/jobs.c \
         src/pkginfo.c src/util.c src/platform_host.c gen/index_html.c \
         third_party/monocypher/monocypher.c
 

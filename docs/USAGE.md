@@ -1,4 +1,4 @@
-# Using NASPkg v0.7
+# Using NASPkg v0.9
 
 ## Before you start
 
@@ -178,6 +178,36 @@ or `/`. You can:
 
 Be careful deleting outside `/data` and USB drives.
 
+## FTP (port 2121)
+
+While NASPkg runs it is also an FTP server. In any FTP client enter:
+
+- **Host**: the PS5's IP (shown in the start-up notification and at the top
+  of the web app)
+- **Port**: `2121`
+- **Username / password**: leave empty, or anything (anonymous works). In
+  FileZilla choose *Logon Type: Anonymous* or *Normal* with any name.
+- **Encryption**: plain FTP (FileZilla: *Only use plain FTP*). TLS isn't
+  supported.
+
+You start in `/`, so `/data`, `/mnt/usb0`, `/mnt/ext0` and so on are all
+reachable. Uploads, downloads, resume, rename, delete, new folder and
+permissions (SITE CHMOD) work. `/data/naspkg` is hidden, and top-level
+folders such as `/data` can't be renamed or deleted. If the start-up
+notification says port 2121 is busy, another FTP payload is running; close
+it and load NASPkg again.
+
+Extras (send them as custom/raw commands; in FileZilla:
+*Server > Enter custom command*):
+
+- **SELF mode** is on by default: system binaries in SELF format
+  (`eboot.bin`, `.sprx`, `.self`) show the size of, and download as, the
+  decrypted ELF inside them. Send `SITE SELF` to switch it off (raw file) or
+  on again; it applies to that connection only.
+- **`SITE MTRW`** remounts `/system`, `/system_ex` and `/preinst` writable
+  until the next reboot. Be careful: changing or deleting files there can
+  stop the PS5 from starting.
+
 ## Closing NASPkg
 
 - **Payload Manager > Active Processes**: NASPkg is listed as **naspkg.elf**;
@@ -194,9 +224,9 @@ Be careful deleting outside `/data` and USB drives.
   the key in `/data/naspkg/nas.key`, which NASPkg makes the first time it
   runs. If `nas.key` is deleted or lost, NASPkg can't read the saved
   passwords: the NAS entries stay, and you type each password again.
-- NASPkg's own file manager hides `/data/naspkg` and can't open, copy or delete it, so the
-  settings and key can't be read through the web app.
-- Anyone on your home network can open NASPkg while it runs. Don't run it on
+- NASPkg's own file manager and its FTP server hide `/data/naspkg` and can't open, copy or delete it, so the
+  settings and key can't be read through NASPkg.
+- Anyone on your home network can open NASPkg (and its FTP server) while it runs. Don't run it on
   networks you don't trust.
 
 ## Troubleshooting
@@ -213,6 +243,7 @@ Be careful deleting outside `/data` and USB drives.
 | Install error 0x... | Package not a valid fake/homebrew PKG for your setup, not enough space, or the installer service isn't available from the loader. Copy it to the console and try **Console files → Install** to tell NAS problems from package problems. |
 | No home screen icon | Check for the notification when NASPkg starts. If it says it couldn't add the icon, note the number and tell us. |
 | Icon opens a page that won't load | NASPkg isn't running. Load the payload, then open the icon again. |
+| FTP client can't connect | Use port 2121 and plain FTP (no TLS). If the notification said the port is busy, close the other FTP payload and load NASPkg again. If listings hang, switch the client between passive and active mode. |
 | Install stalls | Check **Activity**; if the served amount stops, check the network or the NAS. Keep NASPkg running. |
 
 Please report what happens on your console (firmware, loader, error code) so

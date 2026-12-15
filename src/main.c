@@ -23,6 +23,7 @@
 #include <unistd.h>
 
 #include "config.h"
+#include "ftpd.h"
 #include "httpd.h"
 #include "jobs.h"
 #include "pkginfo.h"
@@ -30,8 +31,9 @@
 #include "smbconn.h"
 #include "util.h"
 
-#define NASPKG_VERSION "0.8"
+#define NASPKG_VERSION "0.9"
 #define NASPKG_PORT    3333
+#define NASPKG_FTP_PORT 2121
 
 extern const unsigned char index_html[];
 extern const unsigned int  index_html_len;
@@ -163,6 +165,12 @@ static int path_protected(const char *p, int mode) {
   }
   return 0;
 }
+
+/* The FTP server asks this for every path it touches. */
+static int ftp_hidden(const char *p, int contains) {
+  return path_protected(p, contains ? (PROT_IN | PROT_CONTAINS) : PROT_IN);
+}
+static int g_ftp_ok;
 
 /* Local paths must be absolute and must not contain "..". mode says how
    the path may relate to NASPkg's own folder (see above). */
@@ -1448,8 +1456,9 @@ static void local_download(http_req_t *req) {
 static void api_info(http_req_t *req) {
   char ip[64], buf[256];
   get_ip(ip, sizeof ip);
-  snprintf(buf, sizeof buf, "{\"ok\":true,\"name\":\"NASPkg\",\"version\":\"%s\",\"ip\":\"%s\",\"port\":%d}",
-           NASPKG_VERSION, ip, NASPKG_PORT);
+  snprintf(buf, sizeof buf, "{\"ok\":true,\"name\":\"NASPkg\",\"version\":\"%s\",\"ip\":\"%s\",\"port\":%d,"
+           "\"ftp_port\":%d,\"ftp_clients\":%d}",
+           NASPKG_VERSION, ip, NASPKG_PORT, g_ftp_ok ? NASPKG_FTP_PORT : 0, ftpd_clients());
   http_send_json(req, 200, buf);
 }
 
@@ -1678,8 +1687,14 @@ int main(int argc, char **argv) {
     return 1;
   }
 
+  g_ftp_ok = !ftpd_start(NASPKG_FTP_PORT, ftp_hidden);
   get_ip(ip, sizeof ip);
-  platform_notify("NASPkg v%s\nOpen http://%s:%d", NASPKG_VERSION, ip, NASPKG_PORT);
+  if(g_ftp_ok)
+    platform_notify("NASPkg v%s\nOpen http://%s:%d\nFTP %s port %d", NASPKG_VERSION, ip, NASPKG_PORT,
+                    ip, NASPKG_FTP_PORT);
+  else
+    platform_notify("NASPkg v%s\nOpen http://%s:%d\nFTP port %d is busy (another FTP payload?)",
+                    NASPKG_VERSION, ip, NASPKG_PORT, NASPKG_FTP_PORT);
   {
     pthread_t th;
     if(!pthread_create(&th, 0, home_app_thread, 0)) pthread_detach(th);

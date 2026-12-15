@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.9 - 2026-12-15
+
+- **Built-in FTP server on port 2121.** While NASPkg runs, any FTP client
+  (FileZilla, WinSCP, Cyberduck, Finder's Go > Connect to Server, a phone app)
+  can connect to `<PS5-IP>` port `2121` with no username or password. It
+  starts with the `/` folder of the PS5.
+- Supports passive and active mode (PASV, EPSV, PORT, EPRT), resuming
+  transfers (REST), folder listings in both the classic and the MLSD format,
+  SIZE, MDTM, make/rename/delete files and folders, and SITE CHMOD. Plain FTP
+  only (no TLS); up to 16 clients at once. It restarts its listening socket
+  if it stops working (rest mode, network change).
+- **`/data/naspkg` stays hidden over FTP too**: it's left out of listings,
+  can't be opened, downloaded, uploaded into, renamed or deleted (also by its
+  `/user/data` name, other upper/lower case, `..` or links to it), and folders
+  that contain it can't be renamed or deleted. Top-level folders such as
+  `/data` can't be renamed or deleted, as in the web app.
+- The start-up notification and the web app's header show the FTP address.
+  If port 2121 is already taken (another FTP payload is running), the
+  notification says so and the web app keeps working.
+
 ## v0.8 - 2026-12-11
 
 - **Saved NAS passwords are encrypted.** NASPkg makes a random 256-bit key on

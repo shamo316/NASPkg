@@ -14,7 +14,7 @@ endif
 PYTHON ?= python3
 ELF    := naspkg.elf
 
-SRCS := src/main.c src/httpd.c src/smbconn.c src/config.c src/jobs.c \
+SRCS := src/main.c src/httpd.c src/ftpd.c src/ftp_ps5.c src/smbconn.c src/config.c src/jobs.c \
         src/pkginfo.c src/util.c src/platform_ps5.c gen/index_html.c gen/icon0_png.c \
         third_party/monocypher/monocypher.c
 

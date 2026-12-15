@@ -760,7 +760,8 @@ $("#quit").onclick = async () => {
 };
 
 /* ---------- start ---------- */
-api("/api/info").then(j => $("#ver").textContent = "v" + j.version + " · " + j.ip + ":" + j.port).catch(() => {});
+api("/api/info").then(j => $("#ver").textContent = "v" + j.version + " · " + j.ip + ":" + j.port +
+  (j.ftp_port ? " · FTP " + j.ip + ":" + j.ftp_port : "")).catch(() => {});
 loadNas().catch(e => toast(e.message, 1));
 loadInstalled();
 showTab("games");
