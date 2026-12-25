@@ -31,7 +31,7 @@
 #include "smbconn.h"
 #include "util.h"
 
-#define NASPKG_VERSION "0.9"
+#define NASPKG_VERSION "1.0"
 #define NASPKG_PORT    3333
 #define NASPKG_FTP_PORT 2121
 
@@ -1019,6 +1019,130 @@ static void api_installed(http_req_t *req) {
   send_sb(req, &sb);
 }
 
+/* ------------------------------------------------------------------ */
+/* uninstall: one game at a time, in the background, because the PS5    */
+/* can take minutes to delete a big one                                 */
+/* ------------------------------------------------------------------ */
+#define UNINSTALL_WAIT_SECONDS 60   /* after the PS5 accepted */
+static struct {
+  int  state;                /* 0 none yet, 1 running, 2 done, 3 failed */
+  char title_id[16];
+  char title[256];
+  char error[256];
+} g_un;
+static pthread_mutex_t g_unlock = PTHREAD_MUTEX_INITIALIZER;
+
+static void *uninstall_thread(void *arg) {
+  char tid[16], title[256], err[256] = "";
+  (void)arg;
+  pthread_mutex_lock(&g_unlock);
+  snprintf(tid, sizeof tid, "%s", g_un.title_id);
+  snprintf(title, sizeof title, "%s", g_un.title);
+  pthread_mutex_unlock(&g_unlock);
+
+  int rc = platform_uninstall_title(tid);
+  int there = platform_title_present(tid);
+  for(int i = 0; there && !rc && i < UNINSTALL_WAIT_SECONDS; i++) {
+    sleep(1);
+    there = platform_title_present(tid);
+  }
+  /* judge by what is left on the console, not by the return code alone */
+  if(there && rc)
+    snprintf(err, sizeof err, "The PS5 refused to uninstall it (error 0x%08x). Close the game, or "
+             "delete it in Settings > Storage on the PS5.", (unsigned)rc);
+  else if(there)
+    snprintf(err, sizeof err, "The PS5 accepted, but the game is still there. It may still be "
+             "deleting: press Refresh in a few minutes, or check Settings > Storage on the PS5.");
+  install_log("uninstall %s -> 0x%08x, %s", tid, (unsigned)rc, there ? "still there" : "gone");
+  if(!there) platform_notify("NASPkg: uninstalled %s", title);
+
+  pthread_mutex_lock(&g_unlock);
+  snprintf(g_un.error, sizeof g_un.error, "%s", err);
+  g_un.state = there ? 3 : 2;
+  pthread_mutex_unlock(&g_unlock);
+  return 0;
+}
+
+/* 1 while the queue is installing something of this title. Content ids look
+   like EP0000-PPSA00000_00-XXXXXXXXXXXXXXXX. */
+static int title_installing(const char *tid) {
+  int busy = 0;
+  pthread_mutex_lock(&g_qlock);
+  for(int i = 0; i < QMAX; i++) {
+    if(g_q[i].used && g_q[i].state == Q_RUN && strstr(g_q[i].content_id, tid)) busy = 1;
+  }
+  pthread_mutex_unlock(&g_qlock);
+  return busy;
+}
+
+/* POST /api/uninstall title_id=... - starts removing an installed game from
+   the PS5. Never touches packages on the NAS or in Console files. */
+static void api_uninstall(http_req_t *req) {
+  const char *tid = http_param(req, "title_id");
+  char dir[512];
+  pkg_info_s pi;
+  pthread_t th;
+  if(!tid || !is_title_id(tid)) { http_send_error(req, 400, "title_id is required"); return; }
+  if(!strncmp(tid, "NPXS", 4) || !strcmp(tid, PLATFORM_HOME_TITLE_ID)) {
+    http_send_error(req, 403, "NASPkg doesn't uninstall system apps or its own icon");
+    return;
+  }
+  if(!platform_title_present(tid)) { http_send_error(req, 404, "This game isn't installed on the PS5"); return; }
+  if(platform_title_mounted(tid)) {
+    http_send_error(req, 409, "This game runs from a folder or disk image that another app added. "
+                              "Remove it with that app.");
+    return;
+  }
+  if(platform_title_running(tid)) {
+    http_send_error(req, 409, "This game is running. Close it on the PS5 first.");
+    return;
+  }
+  if(title_installing(tid)) {
+    http_send_error(req, 409, "This game is installing right now. Wait until it finishes.");
+    return;
+  }
+  snprintf(dir, sizeof dir, "%s/%s", platform_installed_root(), tid);
+  memset(&pi, 0, sizeof pi);
+  pkginfo_read_param_dir(dir, &pi);
+
+  pthread_mutex_lock(&g_unlock);
+  if(g_un.state == 1) {
+    pthread_mutex_unlock(&g_unlock);
+    http_send_error(req, 409, "Another game is being uninstalled. Try again when it's done.");
+    return;
+  }
+  snprintf(g_un.title_id, sizeof g_un.title_id, "%s", tid);
+  snprintf(g_un.title, sizeof g_un.title, "%s", pi.title[0] ? pi.title : tid);
+  g_un.error[0] = 0;
+  g_un.state = 1;
+  if(pthread_create(&th, 0, uninstall_thread, 0)) {
+    g_un.state = 0;
+    pthread_mutex_unlock(&g_unlock);
+    http_send_error(req, 500, "Could not start the uninstall");
+    return;
+  }
+  pthread_detach(th);
+  pthread_mutex_unlock(&g_unlock);
+  send_ok(req, 0);
+}
+
+/* GET /api/uninstall - the current or last uninstall. */
+static void api_uninstall_status(http_req_t *req) {
+  static const char *names[] = {"none", "running", "done", "failed"};
+  strbuf_t sb;
+  strbuf_init(&sb);
+  pthread_mutex_lock(&g_unlock);
+  strbuf_printf(&sb, "{\"ok\":true,\"state\":\"%s\",\"title_id\":", names[g_un.state]);
+  strbuf_json_str(&sb, g_un.title_id);
+  strbuf_append(&sb, ",\"title\":");
+  strbuf_json_str(&sb, g_un.title);
+  strbuf_append(&sb, ",\"error\":");
+  strbuf_json_str(&sb, g_un.error);
+  pthread_mutex_unlock(&g_unlock);
+  strbuf_append(&sb, "}");
+  send_sb(req, &sb);
+}
+
 /* GET /smb/<nas id>/<share>/<path> - the bridge the PS5 installer
    downloads from. Supports HEAD and Range. */
 static void serve_smb_file(http_req_t *req, const nas_t *nas_in, const char *path,
@@ -1610,6 +1734,8 @@ static const route_t ROUTES[] = {
   {"GET",  "/api/queue",          api_queue},
   {"POST", "/api/queue/action",   api_queue_action},
   {"GET",  "/api/installed",      api_installed},
+  {"POST", "/api/uninstall",      api_uninstall},
+  {"GET",  "/api/uninstall",      api_uninstall_status},
   {"POST", "/api/local/delete",   api_local_delete},
   {"POST", "/api/local/mkdir",    api_local_mkdir},
   {"POST", "/api/local/rename",   api_local_rename},
@@ -1619,6 +1745,7 @@ static const route_t ROUTES[] = {
 
 static void handle(http_req_t *req) {
   int is_get = !strcmp(req->method, "GET") || !strcmp(req->method, "HEAD");
+  int known = 0;
 
   if(is_get && (!strcmp(req->path, "/") || !strcmp(req->path, "/index.html"))) {
     http_send(req, 200, "text/html; charset=utf-8", index_html, index_html_len);
@@ -1631,10 +1758,12 @@ static void handle(http_req_t *req) {
   for(size_t i = 0; i < sizeof ROUTES / sizeof ROUTES[0]; i++) {
     if(strcmp(ROUTES[i].path, req->path)) continue;
     int match = !strcmp(ROUTES[i].method, "GET") ? is_get : !strcmp(req->method, ROUTES[i].method);
-    if(!match) { http_send_error(req, 405, "Method not allowed"); return; }
+    known = 1;
+    if(!match) continue;      /* the same path can be listed for GET and POST */
     ROUTES[i].fn(req);
     return;
   }
+  if(known) { http_send_error(req, 405, "Method not allowed"); return; }
   http_send_error(req, 404, "Not found");
 }
 

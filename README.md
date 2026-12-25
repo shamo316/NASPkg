@@ -7,8 +7,8 @@ their real titles and icons, and install `.pkg` files straight from the NAS**.
 It runs a small web app on the console at `http://<PS5-IP>:3333`, which you
 open in the PS5 browser or from your phone or PC.
 
-**Version 0.9.** Installing from a NAS works on a PS5 on firmware 13.60.
-See [Status](#status-of-v09), and read [Security](#security) before using it
+**Version 1.0.** Installing from a NAS works on a PS5 on firmware 13.60.
+See [Status](#status-of-v10), and read [Security](#security) before using it
 on a shared network.
 
 ## Features
@@ -21,6 +21,8 @@ on a shared network.
   levels of subfolders) and shows every package as a cover grid with search.
 - **Install from the NAS**: press Install and the PS5 installer downloads the
   package from the NAS through NASPkg. No need to copy it to the console first.
+- **Uninstall**: remove an installed game from the PS5's storage from its card.
+  The package on the NAS stays.
 - **Copy to PS5**: copy a file or a whole folder from the NAS to the console
   (for example `/data/pkg` or a USB drive), with progress and cancel.
 - **Console file manager**: browse `/data`, USB and extended storage; install
@@ -40,11 +42,11 @@ on a shared network.
 
 ## Quick start
 
-1. Download `naspkg-v0.9.elf` from the
+1. Download `naspkg-v1.0.elf` from the
    [Releases](../../releases) page, and load it with **PS5 Payload Manager**
    (upload it as a local payload and launch it) or any ELF loader on port 9021:
-   `nc -q0 <PS5-IP> 9021 < naspkg-v0.9.elf`
-2. A notification shows `NASPkg v0.9 - Open http://<PS5-IP>:3333` and the FTP address
+   `nc -q0 <PS5-IP> 9021 < naspkg-v1.0.elf`
+2. A notification shows `NASPkg v1.0 - Open http://<PS5-IP>:3333` and the FTP address
    (`<PS5-IP>` port 2121).
 3. Open that address in the PS5 browser, or on your phone/PC.
 4. **Add NAS** → enter the NAS IP → **Save** → pick a share → browse → **Install**.
@@ -70,7 +72,7 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
   header of PS5 (PPSA) packages. If they can't be read, a clean name is made
   from the file name.
 
-## Status of v0.9
+## Status of v1.0
 
 | Part | Status |
 | --- | --- |
@@ -82,10 +84,11 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
 | Install from the NAS | Works on a PS5 (13.60) since v0.6 |
 | Install queue | Works on a PS5 (13.60) |
 | Installed / Update available badges, Games filters | Works on a PS5 (13.60) |
+| Uninstall button | Works on a PS5 (13.60) |
 | Home screen icon | Works on a PS5 (13.60) |
 | Remembered Games folder | Tested (page reload and server restart) |
 | Encrypted NAS passwords, hidden settings folder | Works on a PS5 (13.60) |
-| FTP server (port 2121) | Tested on a PC build with FileZilla-style clients (Python ftplib, curl); not yet confirmed on a PS5 |
+| FTP server (port 2121) | Works on a PS5 (13.60); SELF to ELF and MTRW not separately confirmed |
 
 ## Security
 
@@ -93,7 +96,7 @@ NASPkg is meant for a home network you trust. Keep these in mind:
 
 - **The web app has no login.** While NASPkg is running, anyone on the same
   network who opens `http://<PS5-IP>:3333` can browse your NAS through it,
-  start installs, and browse, upload, rename and delete files on the PS5.
+  start installs, uninstall games, and browse, upload, rename and delete files on the PS5.
   The same goes for the **FTP server on port 2121**, which has no login
   either.
   Quit NASPkg (Activity > Quit, or Payload Manager) when you're not using it,

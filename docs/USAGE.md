@@ -1,4 +1,4 @@
-# Using NASPkg v0.9
+# Using NASPkg v1.0
 
 ## Before you start
 
@@ -157,6 +157,22 @@ than the version on the PS5; packages still being read only show under All.
 The summary next to **Select games** counts how many are installed and how
 many are newer. Press **Refresh** after installs to update the badges.
 
+### Uninstalling a game
+
+An installed game's card has an **Uninstall** button next to **Reinstall**.
+After you confirm, the PS5 deletes the game and its updates from its own
+storage (console storage, M.2 SSD or extended storage), the same as deleting
+it in Settings > Storage. The package on your NAS isn't touched. Saved games
+should stay on the PS5, but back up any you can't lose first.
+
+- Close the game first. NASPkg refuses while it's running or suspended, or
+  while it's still installing.
+- A big game can take a few minutes. The card shows **Uninstalling…**, then
+  moves to **Not installed**.
+- Games that another app added from a folder or disk image have no installed
+  package; remove those with that app.
+- The button is on game packages only, not on update or add-on cards.
+
 ## Copying from the NAS to the console
 
 **Copy to PS5** on a file or folder asks for a destination folder (default
@@ -241,6 +257,7 @@ Extras (send them as custom/raw commands; in FileZilla:
 | No title/icon for a package | The file isn't a PS4-format package (PS5-format packages show as "PS5" without a title), or it's damaged. |
 | Install fails | Open **Activity**: it shows the PS5's own status/error for the install, and **Installer log** lists every request the PS5 made. Send both with the error code. |
 | Install error 0x... | Package not a valid fake/homebrew PKG for your setup, not enough space, or the installer service isn't available from the loader. Copy it to the console and try **Console files → Install** to tell NAS problems from package problems. |
+| Uninstall refused or the game is still there | Close the game and try again, or delete it in Settings > Storage. The error code is also in **Activity → Installer log**. |
 | No home screen icon | Check for the notification when NASPkg starts. If it says it couldn't add the icon, note the number and tell us. |
 | Icon opens a page that won't load | NASPkg isn't running. Load the payload, then open the icon again. |
 | FTP client can't connect | Use port 2121 and plain FTP (no TLS). If the notification said the port is busy, close the other FTP payload and load NASPkg again. If listings hang, switch the client between passive and active mode. |

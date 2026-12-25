@@ -10,6 +10,8 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <sys/types.h>
+#include <sys/sysctl.h>
 #include <pthread.h>
 #include <ps5/kernel.h>
 
@@ -59,7 +61,11 @@ int sceAppInstUtilInitialize(void);
 int sceAppInstUtilInstallByPackage(const pkg_metadata_t*, pkg_info_t*,
                                    playgo_info_t*);
 
+int sceAppInstUtilAppUnInstall(const char*, int*, int*);
+
 static int g_appinst_ready = 0;
+/* One installer call at a time. */
+static pthread_mutex_t g_appinst_lock = PTHREAD_MUTEX_INITIALIZER;
 
 int platform_init(void) {
   int err;
@@ -94,7 +100,6 @@ void platform_notify(const char *fmt, ...) {
 int platform_install_pkg(const char *uri, const char *content_id,
                          const char *name, const char *icon_url) {
   static playgo_info_t playgo;   /* 10 KB, keep it off the thread stack */
-  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
   char local[1100];
   pkg_info_t info;
   /* The installer sees /data as /user/data (same mapping web-file-mgr uses). */
@@ -119,13 +124,100 @@ int platform_install_pkg(const char *uri, const char *content_id,
   }
   g_appinst_ready = 1;
 
-  pthread_mutex_lock(&lock);
+  pthread_mutex_lock(&g_appinst_lock);
   memset(&info, 0, sizeof info);
   memset(&playgo, 0, sizeof playgo);
   err = sceAppInstUtilInstallByPackage(&meta, &info, &playgo);
-  pthread_mutex_unlock(&lock);
+  pthread_mutex_unlock(&g_appinst_lock);
   printf("InstallByPackage(%s, %s) = 0x%x\n", uri, meta.content_id, err);
   return err;
+}
+
+/* ------------------------------------------------------------------ */
+/* Uninstall. The call, the authid it needs and the "is it really gone" */
+/* check follow ps5upload (payload/src/register.c): the return code     */
+/* alone proves nothing, FW 13.60 returns 0 even for unknown titles.    */
+/* ------------------------------------------------------------------ */
+#define SHELLCORE_AUTHID 0x3800000000000010ULL
+
+int platform_uninstall_title(const char *title_id) {
+  int err;
+  pthread_mutex_lock(&g_appinst_lock);
+  if(!g_appinst_ready && (err = sceAppInstUtilInitialize())) {
+    pthread_mutex_unlock(&g_appinst_lock);
+    return err;
+  }
+  g_appinst_ready = 1;
+  uint64_t saved = kernel_get_ucred_authid(-1);
+  if(saved) kernel_set_ucred_authid(-1, SHELLCORE_AUTHID);
+  err = sceAppInstUtilAppUnInstall(title_id, 0, 0);
+  for(int i = 0; saved && i < 3; i++) {
+    kernel_set_ucred_authid(-1, saved);
+    if(kernel_get_ucred_authid(-1) == saved) break;
+  }
+  usleep(200000);   /* let the installer settle before the next call */
+  pthread_mutex_unlock(&g_appinst_lock);
+  printf("AppUnInstall(%s) = 0x%x\n", title_id, err);
+  return err;
+}
+
+int platform_title_present(const char *title_id) {
+  static const char *const fmts[] = {
+    "/user/appmeta/%s", "/user/app/%s/app.pkg",
+    "/mnt/ext0/user/app/%s/app.pkg", "/mnt/ext1/user/app/%s/app.pkg",
+  };
+  char path[256];
+  struct stat st;
+  for(size_t i = 0; i < sizeof fmts / sizeof fmts[0]; i++) {
+    snprintf(path, sizeof path, fmts[i], title_id);
+    if(!stat(path, &st)) return 1;
+  }
+  return 0;
+}
+
+int platform_title_mounted(const char *title_id) {
+  char path[256];
+  struct stat st;
+  snprintf(path, sizeof path, "/user/app/%s/mount.lnk", title_id);
+  return !stat(path, &st);
+}
+
+/* Layout measured by ps5upload (payload/include/app_info.h). */
+typedef struct app_info {
+  uint32_t app_id;
+  uint64_t unknown1;
+  char     title_id[14];
+  char     unknown2[0x3c];
+} app_info_t;
+_Static_assert(__builtin_offsetof(app_info_t, title_id) == 16, "title_id offset");
+int sceKernelGetAppInfo(pid_t, app_info_t*);
+
+#define KINFO_MINSIZE    448
+#define KINFO_PID_OFFSET 72
+
+int platform_title_running(const char *title_id) {
+  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0};
+  size_t size = 0;
+  int found = 0;
+  if(sysctl(mib, 4, 0, &size, 0, 0) || !size) return 0;
+  size += 16384;    /* room for processes started since */
+  char *buf = malloc(size);
+  if(!buf) return 0;
+  if(sysctl(mib, 4, buf, &size, 0, 0)) { free(buf); return 0; }
+  for(size_t off = 0; off + KINFO_MINSIZE <= size && !found;) {
+    int len;
+    pid_t pid;
+    union { app_info_t i; char pad[512]; } info;   /* slack in case it grew */
+    memcpy(&len, buf + off, sizeof len);
+    if(len < KINFO_MINSIZE || off + (size_t)len > size) break;
+    memcpy(&pid, buf + off + KINFO_PID_OFFSET, sizeof pid);
+    memset(&info, 0, sizeof info);
+    if(!sceKernelGetAppInfo(pid, &info.i) && info.i.app_id &&
+       !strncmp(info.i.title_id, title_id, 9)) found = 1;
+    off += (size_t)len;
+  }
+  free(buf);
+  return found;
 }
 
 const char *platform_installed_root(void) { return "/user/appmeta"; }

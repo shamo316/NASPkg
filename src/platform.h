@@ -28,6 +28,19 @@ typedef struct install_status {
 } install_status_t;
 int platform_install_status(const char *content_id, install_status_t *out);
 
+/* Removes an installed title (game, updates and all) from the console, like
+   Settings > Storage does. Blocks until the console answers, which can take
+   minutes for a big game. Returns 0 when it accepted, else an error code;
+   check platform_title_present() to know whether the title is really gone. */
+int platform_uninstall_title(const char *title_id);
+/* 1 while the console still has the title's metadata or its app.pkg. */
+int platform_title_present(const char *title_id);
+/* 1 while the title is running or suspended. */
+int platform_title_running(const char *title_id);
+/* 1 when another payload put the title on the home screen from a folder or
+   disk image (there is no installed package to remove). */
+int platform_title_mounted(const char *title_id);
+
 /* Name of this process as shown in process lists (e.g. Payload Manager). */
 #define PLATFORM_PROCESS_NAME "naspkg.elf"
 

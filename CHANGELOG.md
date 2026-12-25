@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0 - 2026-12-25
+
+- **Uninstall button.** Installed games in the Games tab have an Uninstall
+  button next to Reinstall. After a confirmation it deletes the game and its
+  updates from the PS5's storage through the PS5's own uninstaller. The
+  package on the NAS is not touched, and saved games should stay on the PS5.
+- NASPkg checks that the game is really gone before saying so, and shows the
+  PS5's error code if it refuses. It won't uninstall a game that is running,
+  is still installing, or was added from a folder or disk image by another
+  app.
+
 ## v0.9 - 2026-12-15
 
 - **Built-in FTP server on port 2121.** While NASPkg runs, any FTP client

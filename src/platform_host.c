@@ -4,6 +4,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 #include <sys/stat.h>
 
 #include "platform.h"
@@ -29,6 +31,31 @@ int platform_install_pkg(const char *uri, const char *content_id,
   fflush(stdout);
   return 0;
 }
+
+/* Stand-in: ./appmeta/<TITLEID> is renamed away after 2 seconds. A file
+   named refuse, stuck, running or mounted in it plays those cases. */
+static int has_flag(const char *title_id, const char *flag) {
+  char p[256];
+  struct stat st;
+  snprintf(p, sizeof p, "appmeta/%s/%s", title_id, flag);
+  return !stat(p, &st);
+}
+
+int platform_uninstall_title(const char *title_id) {
+  char a[256], b[256];
+  printf("[uninstall] %s\n", title_id);
+  fflush(stdout);
+  sleep(2);
+  if(has_flag(title_id, "refuse")) return (int)0x80b21106;
+  if(has_flag(title_id, "stuck")) return 0;
+  snprintf(a, sizeof a, "appmeta/%s", title_id);
+  snprintf(b, sizeof b, "appmeta/removed-%s", title_id);
+  return rename(a, b) ? -1 : 0;
+}
+
+int platform_title_present(const char *title_id) { return has_flag(title_id, ""); }
+int platform_title_running(const char *title_id) { return has_flag(title_id, "running"); }
+int platform_title_mounted(const char *title_id) { return has_flag(title_id, "mounted"); }
 
 /* For testing on a PC: ./appmeta/<TITLEID>/param.json|param.sfo */
 const char *platform_installed_root(void) { return "appmeta"; }

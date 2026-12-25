@@ -44,7 +44,9 @@ td.act{text-align:right;white-space:nowrap}
 .game .art img{width:100%;height:100%;object-fit:cover}
 .game .info{padding:10px 12px;display:flex;flex-direction:column;gap:3px;flex:1}
 .game .t{font-weight:600;line-height:1.25}
-.game .btn{margin:0 12px 12px}
+.game .acts{display:flex;gap:8px;margin:0 12px 12px}
+.game .acts .btn{flex:1;min-width:0}
+.game .acts .hidden{display:none}
 .badge.ok{color:var(--ok);border-color:var(--ok)}
 .badge.new{color:#fff;background:var(--accent);border-color:var(--accent)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 10px}
@@ -520,7 +522,9 @@ function renderGames() {
     d.querySelector(".art").onclick = () => { if (picking) { pick.checked = !pick.checked; pick.onchange(); } };
     g.btn = button("Install", "primary", () => confirmInstall({ title: g.title, size: g.size, state: g.info && pkgState(g.info, g.name),
       run: () => api("/api/smb/install", { id: g.nas.id, path: g.path, title: g.title }, "POST") }));
-    d.appendChild(g.btn);
+    g.rm = button("Uninstall", "danger hidden", () => uninstallGame(g));
+    const acts = document.createElement("div"); acts.className = "acts";
+    acts.appendChild(g.btn); acts.appendChild(g.rm); d.appendChild(acts);
     g.el = d; grid.appendChild(d);
     queueInfo(async () => {
       const info = (await api("/api/smb/pkginfo", { id: g.nas.id, path: g.path })).info;
@@ -552,9 +556,43 @@ function updateStates() {
     g.el.querySelector(".note").innerHTML = note;
     g.btn.textContent = g.st && g.st.state === "update" && g.st.isUpdate ? "Install update" : g.st && g.st.state === "installed" ? "Reinstall" : "Install";
     g.btn.classList.toggle("primary", !(g.st && g.st.state === "installed"));
+    /* only on the game itself: an update's or add-on's card would remove the whole game */
+    g.rm.classList.toggle("hidden", !(g.st && g.st.inst && g.info.category === "Game"));
+    g.rm.disabled = !!uninstalling;
+    g.rm.textContent = uninstalling && uninstalling === tid ? "Uninstalling…" : "Uninstall";
   });
   pickSummary();
   applyFilter();
+}
+/* Uninstall: removes the game from the PS5, never the package on the NAS.
+   It runs in the background on the console, so ask until it's finished. */
+let uninstalling = "";      /* title id being removed */
+async function uninstallGame(g) {
+  const tid = g.info.title_id || nameTitleId(g.name), inst = installed[tid];
+  if (!inst || uninstalling) return;
+  const html = `<p style="margin-top:0"><b>${esc(inst.title || g.title)}</b> · ${esc(tid)}${inst.version ? " · v" + esc(inst.version) : ""}</p>
+    <p>This deletes the installed game and its updates from the PS5's storage. To play it again you have to install it again.</p>
+    <p class="muted" style="margin-bottom:0">The package on your NAS is not touched, and your saved games stay on the PS5. Close the game first if it's running.</p>`;
+  if (!await modal("Uninstall this game?", html, "Uninstall")) return;
+  try { await api("/api/uninstall", { title_id: tid }, "POST"); }
+  catch (e) { toast(e.message, 1); return; }
+  toast("Uninstalling " + g.title + ". A big game can take a few minutes.");
+  watchUninstall(tid);
+}
+async function watchUninstall(tid) {
+  uninstalling = tid; updateStates();
+  let j = null, misses = 0;
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1500));
+    try { j = await api("/api/uninstall"); misses = 0; } catch (e) { if (++misses < 5) continue; toast(e.message, 1); j = null; break; }
+    if (j.state !== "running") break;
+  }
+  uninstalling = "";
+  await loadInstalled();
+  updateStates();
+  if (!j) return;
+  if (j.state === "done") toast(j.title + " was uninstalled.");
+  else if (j.state === "failed") toast(j.title + ": " + j.error, 1);
 }
 function pickSummary() {
   const vis = games.filter(g => g.el && g.el.style.display !== "none");
@@ -764,6 +802,8 @@ api("/api/info").then(j => $("#ver").textContent = "v" + j.version + " · " + j.
   (j.ftp_port ? " · FTP " + j.ip + ":" + j.ftp_port : "")).catch(() => {});
 loadNas().catch(e => toast(e.message, 1));
 loadInstalled();
+/* the page was reopened while a game is still being removed */
+api("/api/uninstall").then(j => { if (j.state === "running") watchUninstall(j.title_id); }).catch(() => {});
 showTab("games");
 </script>
 </body>
