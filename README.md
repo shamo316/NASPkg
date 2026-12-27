@@ -7,7 +7,8 @@ their real titles and icons, and install `.pkg` files straight from the NAS**.
 It runs a small web app on the console at `http://<PS5-IP>:3333`, which you
 open in the PS5 browser or from your phone or PC.
 
-**Version 1.0.** Installing from a NAS works on a PS5 on firmware 13.60. Kstuff-ng v1.05 > Shadowmount > nanoDNS > NASPkg
+**Version 1.0.** Installing from a NAS works on a PS5 on firmware 13.60. 
+Kstuff-ng v1.05 > Shadowmount > nanoDNS > NASPkg
 See [Status](#status-of-v10), and read [Security](#security) before using it
 on a shared network.
 
