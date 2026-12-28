@@ -87,7 +87,7 @@ Full guide: [docs/USAGE.md](docs/USAGE.md). Building from source:
 | Install from the NAS | Works on a PS5 (13.60) since v0.6 |
 | Install queue | Works on a PS5 (13.60) |
 | Installed / Update available badges, Games filters | Works on a PS5 (13.60) |
-| Folder on each card, folder list | Tested on a PC build; not yet confirmed on a PS5 |
+| Folder on each card, folder list | Works on a PS5 (13.60) |
 | Uninstall button | Works on a PS5 (13.60) |
 | Home screen icon | Works on a PS5 (13.60) |
 | Remembered Games folder | Tested (page reload and server restart) |
