@@ -54,6 +54,10 @@ td.act{text-align:right;white-space:nowrap}
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--accent);color:#fff}
 .seg .n{opacity:.8;margin-left:4px}
+.from{display:block;background:none;border:0;padding:0;margin:0;font:inherit;font-size:13px;color:var(--accent);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.from:hover,.from:focus{text-decoration:underline;outline:none}
+.file{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#games-folder{width:auto;max-width:100%;padding:6px 10px;font-size:14px;margin:0 0 10px}
 .badge.warn{color:var(--warn);border-color:var(--warn)}
 .game{position:relative}
 .game .pick{position:absolute;top:8px;left:8px;width:26px;height:26px;margin:0;accent-color:var(--accent);z-index:2}
@@ -136,10 +140,13 @@ label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
         <button class="btn small" id="games-forget" title="Stop opening this folder automatically">Forget folder</button>
       </div>
     </div>
+    <div class="row">
     <div class="seg" id="games-show" role="group" aria-label="Show">
       <button data-show="all" class="on">All<span class="n" id="cnt-all"></span></button>
       <button data-show="installed">Installed<span class="n" id="cnt-installed"></span></button>
       <button data-show="not">Not installed<span class="n" id="cnt-not"></span></button>
+    </div>
+    <select id="games-folder" class="hidden" aria-label="Folder"></select>
     </div>
     <div id="games-bar">
       <button class="btn small" id="games-select">Select games</button>
@@ -408,7 +415,7 @@ function smbRow(e, path) {
     if (path) act.appendChild(button("Copy to PS5", "", () => copyFromNas(full)));
   } else {
     if (isPkg(e.name)) {
-      act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size,
+      act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size, from: cur.nas.name + "/" + full,
         state: tr._info && pkgState(tr._info, e.name),
         run: () => api("/api/smb/install", { id: cur.nas.id, path: full, title: (tr._info && tr._info.title) || cleanName(e.name) }, "POST") })));
       queueInfo(async () => {
@@ -436,6 +443,11 @@ function fillRow(tr, name, info) {
 }
 function setIcon(el, src) { const img = new Image(); img.onload = () => { el.innerHTML = ""; el.appendChild(img); }; img.src = src; }
 function button(text, cls, fn) { const b = document.createElement("button"); b.className = "btn small " + (cls || ""); b.textContent = text; b.onclick = ev => { ev.stopPropagation(); fn(); }; return b; }
+/* Where a package is: its folder, then its file name. */
+function fromLine(path) {
+  const cut = path.lastIndexOf("/");
+  return `<div class="file">📁 ${esc(path.slice(0, cut) || "/")}</div><div class="file">${esc(path.slice(cut + 1))}</div>`;
+}
 /* Install dialog: the PS5 decides the drive (Settings > Storage >
    Installation location), so show where that is and how much space is free. */
 async function confirmInstall(o) {
@@ -443,6 +455,7 @@ async function confirmInstall(o) {
   try { drives = (await api("/api/storage")).drives; } catch (e) {}
   const rows = drives.map(d => `<tr><td>${esc(d.label)}</td><td class="size">${fmtSize(d.free)} free of ${fmtSize(d.total)}</td></tr>`).join("");
   const html = `<p style="margin-top:0"><b>${esc(o.title)}</b>${o.size ? " · " + fmtSize(o.size) : ""}</p>
+    ${o.from ? fromLine(o.from) : ""}
     <p class="muted">The PS5 picks the drive itself. To choose console storage or your M.2 SSD, change
     <b>Settings &gt; Storage &gt; Installation location</b> on the PS5 before installing
     (PS4 packages use the "PS4 games and apps" setting).</p>
@@ -481,11 +494,12 @@ async function scanGames(nas, path) {
   showTab("games");
   $("#games-src").textContent = `Searching ${nas.name}/${path} …`;
   $("#games-grid").innerHTML = "";
+  $("#games-folder").classList.add("hidden");
   games = [];
   try {
     await loadInstalled();
     const j = await api("/api/smb/scan", { id: nas.id, path });
-    games = j.pkgs.map(p => ({ ...p, nas }));
+    games = j.pkgs.map(p => ({ ...p, nas, folder: folderOf(p.path, path) }));
     $("#games-src").textContent = `${games.length} package${games.length === 1 ? "" : "s"} in ${nas.name}/${path}` + (j.truncated ? " (first 2000 shown)" : "");
     renderGames();
   } catch (e) { $("#games-src").textContent = `${nas.name}/${path}: ${e.message}`; }
@@ -505,22 +519,73 @@ $("#games-refresh").onclick = () => { if (gamesSrc) scanGames(gamesSrc.nas, game
 $("#games-forget").onclick = async () => {
   try { await api("/api/settings/games", { id: "" }, "POST"); } catch (e) { toast(e.message, 1); return; }
   gamesSrc = null; games = []; $("#games-grid").innerHTML = ""; $("#games-src").textContent = GAMES_HINT;
+  $("#games-folder").classList.add("hidden");
   toast("Games folder forgotten");
 };
+/* ---------- folders inside the Games folder ---------- */
+const ROOT_ONLY = ".";      /* packages directly in the Games folder */
+let gamesFolder = "";       /* "" = all, ROOT_ONLY, or a folder (with its subfolders) */
+/* "games/PS5/Backports/x.pkg" searched from "games" -> "PS5/Backports" */
+function folderOf(path, base) {
+  const dir = path.split("/").filter(Boolean).slice(0, -1), b = base.split("/").filter(Boolean);
+  return (b.every((x, i) => x === dir[i]) ? dir.slice(b.length) : dir).join("/");
+}
+const rootName = () => gamesSrc.path.split("/").filter(Boolean).pop() || gamesSrc.nas.name;
+const folderName = f => f || rootName();
+function inFolder(g) {
+  if (!gamesFolder) return true;
+  if (gamesFolder === ROOT_ONLY) return !g.folder;
+  return g.folder === gamesFolder || g.folder.startsWith(gamesFolder + "/");
+}
+const folderKey = () => gamesSrc.nas.id + "/" + gamesSrc.path;
+function setFolder(f) {
+  gamesFolder = f; $("#games-folder").value = f;
+  try { localStorage.setItem("naspkg.gamesFolder", JSON.stringify([folderKey(), f])); } catch (e) {}
+  pickSummary();
+  applyFilter();
+}
+$("#games-folder").onchange = e => setFolder(e.target.value);
+/* Fills the folder list and goes back to the folder chosen last time. */
+function renderFolders() {
+  const n = new Map(), own = new Set(games.map(g => g.folder));
+  games.forEach(g => {   /* a folder counts what's in its subfolders too */
+    const parts = g.folder ? g.folder.split("/") : [];
+    parts.forEach((_, i) => { const f = parts.slice(0, i + 1).join("/"); n.set(f, (n.get(f) || 0) + 1); });
+  });
+  const list = [...n.keys()].sort((a, b) => {   /* a folder, then its subfolders, then the next one */
+    const x = a.split("/"), y = b.split("/");
+    for (let i = 0; i < Math.min(x.length, y.length); i++) { const d = x[i].localeCompare(y[i], undefined, { numeric: true }); if (d) return d; }
+    return x.length - y.length;
+  });
+  const opts = [["", `All folders (${games.length})`]];
+  if (own.has("")) opts.push([ROOT_ONLY, `${rootName()}, not in a subfolder (${games.filter(g => !g.folder).length})`]);
+  list.forEach(f => opts.push([f, `${f} (${n.get(f)})`]));
+  const sel = $("#games-folder");
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  sel.classList.toggle("hidden", own.size < 2);
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem("naspkg.gamesFolder")); } catch (e) {}
+  gamesFolder = own.size > 1 && saved && saved[0] === folderKey() && opts.some(o => o[0] === saved[1]) ? saved[1] : "";
+  sel.value = gamesFolder;
+}
 let picking = false;
 function renderGames() {
   const grid = $("#games-grid"); grid.innerHTML = "";
+  renderFolders();
+  const showFolder = games.some(g => g.folder);
   games.forEach(g => {
     const d = document.createElement("div"); d.className = "game";
     d.innerHTML = `<input type="checkbox" class="pick${picking ? "" : " hidden"}" aria-label="Select">
       <div class="art">🎮</div><div class="info"><div class="t">${esc(cleanName(g.name))}</div>
-      <div class="sub meta"></div><div class="sub note"></div><div class="sub">${fmtSize(g.size)}</div></div>`;
+      <div class="sub meta"></div><div class="sub note"></div><div class="sub">${fmtSize(g.size)}</div>
+      ${showFolder ? `<button class="from" title="Show only this folder">📁 ${esc(folderName(g.folder))}</button>` : ""}<div class="file hidden">${esc(g.name)}</div></div>`;
+    if (showFolder) d.querySelector(".from").onclick = () => setFolder(g.folder || ROOT_ONLY);
     g.title = cleanName(g.name);
     g.picked = false;
     const pick = d.querySelector(".pick");
     pick.onchange = () => { g.picked = pick.checked; d.classList.toggle("picked", g.picked); pickSummary(); };
     d.querySelector(".art").onclick = () => { if (picking) { pick.checked = !pick.checked; pick.onchange(); } };
-    g.btn = button("Install", "primary", () => confirmInstall({ title: g.title, size: g.size, state: g.info && pkgState(g.info, g.name),
+    g.btn = button("Install", "primary", () => confirmInstall({ title: g.title, size: g.size, from: g.nas.name + "/" + g.path, state: g.info && pkgState(g.info, g.name),
       run: () => api("/api/smb/install", { id: g.nas.id, path: g.path, title: g.title }, "POST") }));
     g.rm = button("Uninstall", "danger hidden", () => uninstallGame(g));
     const acts = document.createElement("div"); acts.className = "acts";
@@ -541,19 +606,24 @@ function renderGames() {
 /* Badges for every card: installed / update available, and on an installed
    game, a note when this folder has a newer update for it. */
 function updateStates() {
-  const newest = {};   /* title id -> newest update package version in this folder */
+  const newest = {};   /* title id -> newest update package found here */
+  const same = {};     /* folder + title id + type + version -> how many */
+  const sameKey = g => [g.folder, g.info.title_id || nameTitleId(g.name) || g.title, g.info.category, g.info.version].join("\n");
   games.forEach(g => {
     if (!g.info || !g.info.valid) return;
     const tid = g.info.title_id || nameTitleId(g.name);
+    same[sameKey(g)] = (same[sameKey(g)] || 0) + 1;
     g.st = pkgState(g.info, g.name);
-    if (tid && g.st.state === "update" && g.info.category !== "Game" && (!newest[tid] || verCmp(g.info.version, newest[tid]) > 0)) newest[tid] = g.info.version;
+    if (tid && g.st.state === "update" && g.info.category !== "Game" && (!newest[tid] || verCmp(g.info.version, newest[tid].info.version) > 0)) newest[tid] = g;
   });
   games.forEach(g => {
     if (!g.info || !g.el) return;
     const tid = g.info.title_id || nameTitleId(g.name);
     g.el.querySelector(".t").innerHTML = esc(g.title) + (g.info.category ? `<span class="badge">${esc(g.info.category)}</span>` : "") + stateBadge(g.st || {});
-    const note = g.st && g.st.state === "installed" && newest[tid] && g.info.category === "Game" ? `Update v${esc(newest[tid])} is in this folder` : "";
+    const note = g.st && g.st.state === "installed" && newest[tid] && g.info.category === "Game" ? `Update v${esc(newest[tid].info.version)} is in ${esc(folderName(newest[tid].folder))}` : "";
     g.el.querySelector(".note").innerHTML = note;
+    /* two alike in one folder: only the file name tells them apart */
+    g.el.querySelector(".file").classList.toggle("hidden", !(g.info.valid && same[sameKey(g)] > 1));
     g.btn.textContent = g.st && g.st.state === "update" && g.st.isUpdate ? "Install update" : g.st && g.st.state === "installed" ? "Reinstall" : "Install";
     g.btn.classList.toggle("primary", !(g.st && g.st.state === "installed"));
     /* only on the game itself: an update's or add-on's card would remove the whole game */
@@ -595,15 +665,14 @@ async function watchUninstall(tid) {
   else if (j.state === "failed") toast(j.title + ": " + j.error, 1);
 }
 function pickSummary() {
-  const vis = games.filter(g => g.el && g.el.style.display !== "none");
-  const ups = games.filter(g => g.st && g.st.state === "update").length;
-  const inst = games.filter(g => g.st && g.st.state === "installed").length;
+  const here = games.filter(inFolder);
+  const ups = here.filter(g => g.st && g.st.state === "update").length;
+  const inst = here.filter(g => g.st && g.st.state === "installed").length;
   const n = games.filter(g => g.picked).length;
   $("#games-summary").textContent = games.length ? [inst ? `${inst} already installed` : "", ups ? `${ups} newer than what's installed` : ""].filter(Boolean).join(" · ") : "";
   $("#games-install-picked").textContent = `Install selected (${n})`;
   $("#games-install-picked").disabled = !n;
   $("#games-pick-updates").disabled = !ups;
-  void vis;
 }
 function setPicking(on) {
   picking = on;
@@ -625,7 +694,7 @@ $("#games-install-picked").onclick = async () => {
   if (!list.length) return;
   const again = list.filter(g => g.st && g.st.state === "installed").length;
   const html = `<p style="margin-top:0">${list.length} game${list.length === 1 ? "" : "s"} will install one after another:</p>
-    <ul style="margin:0 0 8px 18px;padding:0">${list.slice(0, 12).map(g => `<li>${esc(g.title)} ${stateBadge(g.st || {})}</li>`).join("")}${list.length > 12 ? `<li>and ${list.length - 12} more</li>` : ""}</ul>
+    <ul style="margin:0 0 8px 18px;padding:0">${list.slice(0, 12).map(g => `<li>${esc(g.title)} ${stateBadge(g.st || {})}<div class="file">📁 ${esc(folderName(g.folder))} · ${esc(g.name)}</div></li>`).join("")}${list.length > 12 ? `<li>and ${list.length - 12} more</li>` : ""}</ul>
     ${again ? `<p style="color:var(--warn)">${again} of them ${again === 1 ? "is" : "are"} already installed and will be replaced.</p>` : ""}
     <p class="muted" style="margin-bottom:0">The PS5 installs to Settings &gt; Storage &gt; Installation location. Keep NASPkg running until the queue is done (see Activity).</p>`;
   if (!await modal("Install selected", html, "Add to queue")) return;
@@ -652,7 +721,7 @@ function applyFilter() {
   const cnt = { all: 0, installed: 0, not: 0 };
   games.forEach(g => {
     const kind = installKind(g);
-    const match = !q || ((g.title || "") + " " + g.name + " " + ((g.info && g.info.title_id) || "")).toLowerCase().includes(q);
+    const match = inFolder(g) && (!q || ((g.title || "") + " " + g.name + " " + ((g.info && g.info.title_id) || "")).toLowerCase().includes(q));
     if (match) { cnt.all++; if (kind) cnt[kind]++; }
     if (g.el) g.el.style.display = match && (gamesShow === "all" || kind === gamesShow) ? "" : "none";
   });
@@ -689,7 +758,7 @@ function localRow(e, path) {
   const act = tr.querySelector(".act");
   if (e.dir) tr.querySelector(".name").onclick = () => loadLocal(full);
   if (!e.dir && isPkg(e.name)) {
-    act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size,
+    act.appendChild(button("Install", "primary", () => confirmInstall({ title: (tr._info && tr._info.title) || cleanName(e.name), size: e.size, from: full,
       state: tr._info && pkgState(tr._info, e.name),
       run: () => api("/api/local/install", { path: full, title: (tr._info && tr._info.title) || cleanName(e.name) }, "POST") })));
     queueInfo(async () => {
@@ -745,6 +814,7 @@ function renderQueue(q) {
     return `<div class="card row" style="justify-content:space-between">
       <div><b>${esc(i.title)}</b>
         <div class="sub" style="${cls}">${Q_LABEL[i.state] || esc(i.state)}${pos ? " · number " + pos + " in line" : ""}</div>
+        ${fromLine(i.path)}
         ${i.error ? `<div class="sub" style="color:var(--bad)">${esc(i.error)}</div>` : ""}</div>
       <div class="row">
         ${i.state === "waiting" ? `<button class="btn small" data-qremove="${i.id}">Remove</button>` : ""}

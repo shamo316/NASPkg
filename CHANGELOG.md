@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.1 - 2026-12-28
+
+- **Folder on each game.** When the Games folder has subfolders, each card
+  shows which one its package is in, so the same game in two folders can be
+  told apart. Two packages of the same game and version in one folder also
+  show their file names.
+- **Folder list.** Pick a folder above the cards (or press the folder on a
+  card) to show only that folder and its subfolders. It works together with
+  the search box and All / Installed / Not installed, and is remembered.
+- The Install dialog, Install selected and the install queue show the folder
+  and file name too.
+
 ## v1.0 - 2026-12-25
 
 - **Uninstall button.** Installed games in the Games tab have an Uninstall

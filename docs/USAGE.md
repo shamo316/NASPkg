@@ -1,4 +1,4 @@
-# Using NASPkg v1.0
+# Using NASPkg v1.1
 
 ## Before you start
 
@@ -81,6 +81,13 @@ Press **Show games in this folder** to open the **Games** tab: a cover grid of
 every package in that folder and its subfolders (4 levels deep), with a search
 box that matches titles, file names and title IDs.
 
+If that folder has subfolders, each card shows the one its package is in, for
+example `PS5/Backports`. Press it, or use the folder list above the cards, to
+show only that folder and its subfolders. The search box and All / Installed /
+Not installed then work inside that folder. Your browser remembers the choice;
+pick **All folders** to see everything again. When a folder has two packages of
+the same game and version, their cards also show the file names.
+
 NASPkg **remembers that folder**. From then on, the Games tab opens it straight
 away, also after restarting NASPkg or from another device. **Refresh**
 searches it again (after you add games to the NAS); **Forget folder** clears
@@ -89,7 +96,7 @@ it. Pressing "Show games in this folder" somewhere else replaces it.
 ## Installing a game from the NAS
 
 Press **Install** on a package (in the folder list or the Games grid). A
-dialog shows the game, its size and the free space on your drives; press
+dialog shows the game, its size, its folder and file name, and the free space on your drives; press
 **Install** again to start.
 
 ### Choosing internal storage or the M.2 SSD
@@ -147,8 +154,8 @@ NASPkg checks which games are on the PS5 and their version (from
   The button says **Install update**.
 - **Newer version**: a full game package newer than the installed one.
 - **Game not installed**: an update whose game isn't on the PS5 yet.
-- An installed game's card also says when a newer update for it is in the
-  same folder.
+- An installed game's card also says when a newer update for it is
+  on the NAS, and in which folder.
 
 Above the cards, **All**, **Installed** and **Not installed** filter the
 list, each with a count. Installed includes games where the package is newer

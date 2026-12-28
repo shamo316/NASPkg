@@ -31,7 +31,7 @@
 #include "smbconn.h"
 #include "util.h"
 
-#define NASPKG_VERSION "1.0"
+#define NASPKG_VERSION "1.1"
 #define NASPKG_PORT    3333
 #define NASPKG_FTP_PORT 2121
 
